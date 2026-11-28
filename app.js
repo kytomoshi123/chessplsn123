@@ -53,7 +53,7 @@ function classify(p,m,info,isMe,prevK,hs){const u=E.uci(m),r=info.r,l=L(),k=l.k,
  // Упущение: соперник ошибся, выигрыш был доступен, а ход его не использовал
  if((prevK==='blunder'||prevK==='mistake')&&epB>=0.70&&epP<0.70&&pl>=5&&kls!=='blunder')kls='miss';
  return{k:kls,loss,pl}}
-globalThis.CP={classify:(...x)=>classify(...x),EPf,drawFilter:(...x)=>drawFilter(...x),legalMoves:()=>leg,keys:()=>keys,keyOf:s=>key(s),pos:()=>pos};
+globalThis.CP={tacticsOf:(...x)=>tacticsOf(...x),classify:(...x)=>classify(...x),EPf,drawFilter:(...x)=>drawFilter(...x),legalMoves:()=>leg,keys:()=>keys,keyOf:s=>key(s),pos:()=>pos};
 function arrow(u,col,w,op){if(!u||u.length<4)return'';const p=i=>[(flip?7-(i&7):i&7)*10+5,(flip?7-(i>>3):i>>3)*10+5];
  const[x1,y1]=p(idx(u.slice(0,2))),[x2,y2]=p(idx(u.slice(2,4))),dx=Math.abs(x2-x1)/10,dy=Math.abs(y2-y1)/10,hl=Math.min(w*1.9,6.5),hw=Math.min(w*1.15,3.6);
  const head=(ax,ay,bx,by)=>{const n=Math.hypot(bx-ax,by-ay)||1,ux=(bx-ax)/n,uy=(by-ay)/n,ex=bx-ux*hl,ey=by-uy*hl;return`<polygon points="${bx},${by} ${ex-uy*hw},${ey+ux*hw} ${ex+uy*hw},${ey-ux*hw}" fill="${col}" opacity="${op}"/>`};
@@ -67,6 +67,14 @@ function arrows(r,bu,l){const k=l.k,top=r[0],sec=r[1],gap=sec&&!sec.ub?EPf(top.s
  return s+arrow(bu,'#22c55e',w,.92)}
 const SQ=[];
 function initBoard(){const bd=$('#board');bd.innerHTML='';SQ.length=0;for(let d=0;d<64;d++){const e=document.createElement('div'),s=document.createElement('span'),im=document.createElement('img');s.className='pc';im.className='ic badge';im.hidden=true;const cr=document.createElement('span'),cf=document.createElement('span');cr.className='co cr';cf.className='co cf';e.append(s);e.append(im);e.append(cr);e.append(cf);bd.append(e);SQ.push({e,s,im,cr,cf,rt:'',ft:'',cls:'',ch:'',bk:''})}}
+let anim=null,drag=null,dragTo=-1,lastDrag=0;
+function animMove(m){if(!m)return;const fr=SQ.find(q=>(+q.e.dataset.i)===m.f),to2=SQ.find(q=>(+q.e.dataset.i)===m.t);
+ if(!fr||!to2||!window.matchMedia||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const pc=fr.s,bd=$('#board').getBoundingClientRect(),a=fr.e.getBoundingClientRect(),b=to2.e.getBoundingClientRect(),dx=b.left-a.left,dy=b.top-a.top;
+ const ghost=pc.cloneNode(true);ghost.className=pc.className+' ghost';ghost.style.cssText=`position:fixed;left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px;display:flex;align-items:center;justify-content:center;z-index:9;pointer-events:none;transition:transform .18s ease-out;transform:translate(0,0)`;
+ document.body.appendChild(ghost);pc.style.visibility='hidden';
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{ghost.style.transform=`translate(${dx}px,${dy}px)`}));
+ setTimeout(()=>{ghost.remove();pc.style.visibility=''},200)}
 function draw(){if(!SQ.length)initBoard();const lu=hist.length?hist[hist.length-1]:'',lf=lu?idx(lu.slice(0,2)):-1,lt=lu?idx(lu.slice(2,4)):-1,lk=mi.length?mi[mi.length-1]:null,hasI=typeof ICONS!=='undefined';
  for(let d=0;d<64;d++){const i=flip?63-d:d,c=pos.b[i],q=SQ[d],cl='sq '+(((i&7)+(i>>3))&1?'d':'l')+(sel===i?' sel':'')+((i===lf||i===lt)?' last':'')+(sel!==null&&leg.some(m=>m.f===sel&&m.t===i)?' tg':'')+(LM.has(i)?' '+LM.get(i):'');
   const rt=(d&7)===0?String(8-(i>>3)):'',ft=(d>>3)===7?'abcdefgh'[i&7]:'';if(q.rt!==rt){q.cr.textContent=rt;q.rt=rt}if(q.ft!==ft){q.cf.textContent=ft;q.ft=ft}
@@ -120,6 +128,8 @@ function chooseCore(r,l,info){
  if(losing){const pk=practical(r,80);return{u:E.uci(pk.m),label:pk===r[0]?'Лучший ход':'Ловушка: шанс на победу',extra:'Позиция сложная: ищем ход, после которого соперник легче ошибётся.'}}
  if(skill===0){const pk=E.pick(r,{...l,tol:50},{hint:1});return{u:E.uci(pk.m),label:'Ход на уровне рейтинга'}}
  const pk=l.tier>1?r[0]:practical(r,30);return{u:E.uci(pk.m),label:pk===r[0]?'Лучший ход':'Практичный ход (соперник может ошибиться)'}}
+function miniUpdate(){const h=$('#hint');$('#mini').textContent=((h.textContent||'').split('\n')[0]||'')+($('#evt').textContent?' · '+$('#evt').textContent:'');
+ if(pos.t===me&&BM){const m=leg.find(x=>E.uci(x)===BM);$('#pl').textContent='✔ Сыграть '+(m?E.san(pos,m,leg):BM)}}
 function show(info,t){if(t!==tk)return;const l=L(),r=info.r;if(!r.length)return;
  const top=r[0],mine=pos.t===me,bestUci=info.book||E.uci(top.m),ws=pos.t==='w'?1:-1,ev=ws*top.s;
  setEval(ev);$('#depth').textContent=(info.sf?'Stockfish · глубина '+(info.d||'?'):'Встроенный · глубина '+l.d)+(info.t!=null?' · '+(info.t/1000).toFixed(1)+' с':'')+(info.frac<1?' · быстро':'');const rel=(me==='w'?1:-1)*ev;$('#goal').textContent='🎯 Цель — победа. '+(rel>20000?'Мат близко, играй его!':rel>=150?'Ты выигрываешь: упрощай, меняй фигуры, не рискуй.':rel>=50?'Небольшое преимущество: усиливай позицию и создавай угрозы.':rel>-50?'Равно: развивай фигуры и жди ошибки соперника.':rel>-150?'Чуть хуже: защищайся точно и ищи ловушки.':'Позиция сложная: ставь ловушки и ищи контрудар.');$('#evt').textContent=fmt(ev);
@@ -131,7 +141,7 @@ function show(info,t){if(t!==tk)return;const l=L(),r=info.r;if(!r.length)return;
   if(hint)$('#arrow').innerHTML=arrows(r,bu,l);BM=bu;$('#pl').hidden=false}
  else{const pr=E.uci(E.pick(r,l,{ply:hist.length}).m);$('#hint').innerHTML=`Вероятный ход соперника: <b>${nm(pr)}</b>`;
   if(hint)$('#arrow').innerHTML=arrow(pr,'#ef4444',1.6,.75)}
- $('#alt').textContent='Другие варианты: '+r.slice(1,3).map(o=>E.san(pos,o.m,leg)+' ('+fmt(ws*o.s)+')').join(', ')}
+ $('#alt').textContent='Другие варианты: '+r.slice(1,3).map(o=>E.san(pos,o.m,leg)+' ('+fmt(ws*o.s)+')').join(', ');miniUpdate()}
 
 function finish(t,mine,info){if(t!==tk)return;flushGrades();if(!SF.on)return;const r=info.r;
  if(mine){const m=leg.find(x=>E.uci(x)===BM);if(m)ponder([{p:E.apply(pos,m),h:hist.concat(BM)}],.5)}
@@ -163,14 +173,14 @@ function renderPal(){const mk=(col)=>PIECES.map(x=>{const ch=col==='w'?x:x.toLow
 function go(){const t=++tk;if(PKEYS.has(ckey(pos,null,1))||PKEYS.has(ckey(pos,null,.5))){ADOPT.add(ckey(pos,null,1));ADOPT.add(ckey(pos,null,.5))}ptk++;if(SF.stopStale)SF.stopStale();
  if(edit){draw();$('#arrow').innerHTML='';$('#pl').hidden=true;$('#hint').textContent='Редактор: выбери фигуру сверху или снизу и ставь на доску (✕ — стереть)';$('#st').textContent='Режим редактора';$('#st').className='edit';renderPal();return}
  $('#st').className='';draw();$('#arrow').innerHTML='';if(typeof Learn!=='undefined'&&Learn.active){if(Learn.afterGo)Learn.afterGo();return}$('#pl').hidden=true;$('#hint').textContent='';$('#alt').textContent='';$('#lines').innerHTML='';status();renderMoves();save();
- if(over()){if(!autoRev&&hist.length){autoRev=true;review().then(recap)}return}$('#hint').textContent='Считаю…';setTimeout(()=>think(t).catch(()=>{$('#hint').textContent='Ошибка расчёта, попробуй ещё раз'}),20)}
+ if(over()){if(!autoRev&&hist.length){autoRev=true;review().then(recap)}return}$('#hint').textContent='Считаю…';$('#mini').textContent='Считаю…';setTimeout(()=>think(t).catch(()=>{$('#hint').textContent='Ошибка расчёта, попробуй ещё раз'}),20)}
 function push(m,quiet){const p=pos,isMe=p.t===me,u=E.uci(m),hs=hist.slice(),pk=lastK();
  mi.push(null);sans.push(E.san(p,m,leg));stack.push([p,hm]);hist.push(u);
  hm=(p.b[m.f].toLowerCase()==='p'||p.b[m.t])?0:hm+1;pos=E.apply(p,m);keys.push(key(pos));leg=E.legal(pos);
  if(!quiet)gradeLater(p,m,isMe,pk,hs,mi.length-1,u)}
 function gradeLater(...g){GQ.push(g);setTimeout(flushGrades,5000)}
 async function gradeOne(p,m,isMe,pk,hs,ix,u){try{const info=peek(p)||await analyzeAtA(p,hs,null,null,.5);if(!info)return;const c=await classifyA(p,m,info,isMe,pk,hs);
- if(hist[ix]!==u)return;mi[ix]=c;if(ix===hist.length-1)msg=(isMe?'Ты: ':'Соперник: ')+sans[ix]+' — '+CLS[c.k].n+(c.pl>0?' (−'+c.pl.toFixed(1)+'%)':'');renderMoves();if(!edit)draw();status()}catch(e){}}function play(m){if(typeof Learn!=='undefined'&&Learn.active){sel=null;Learn.onUser(m);return}sel=null;push(m);go()}
+ if(hist[ix]!==u)return;mi[ix]=c;if(ix===hist.length-1)msg=(isMe?'Ты: ':'Соперник: ')+sans[ix]+' — '+CLS[c.k].n+(c.pl>0?' (−'+c.pl.toFixed(1)+'%)':'');renderMoves();if(!edit)draw();status()}catch(e){}}function play(m){if(typeof Learn!=='undefined'&&Learn.active){sel=null;Learn.onUser(m);return}sel=null;push(m);animMove(m);go()}
 function reset(fen){let p;try{p=E.fromFen(fen||STD)}catch(e){alert('Не удалось прочитать позицию (FEN)');return false}
  pos=p;sf=fen||STD;stack=[];hist=[];sans=[];mi=[];keys=[key(pos)];autoRev=false;lastRev=null;$('#recap').innerHTML='';hm=+((fen||'').split(' ')[4])||0;leg=E.legal(pos);sel=null;msg='';go();return true}
 function loadPgn(t){const fm=t.match(/\[FEN "([^"]+)"\]/),start=fm?fm[1]:STD;
@@ -191,13 +201,41 @@ function practical(r,win){if(r.length<2)return r[0];const f=b=>(pos.t==='w'?1:-1
   const cnt=q.filter(x=>f(E.apply(n,x).b)-base>=150).length,sc=o.s+cnt*25;if(sc>bs){bs=sc;best=o}}
  return best}
 const pgnText=()=>sans.map((s,i)=>(i%2?'':((i>>1)+1)+'. ')+s).join(' ');
-async function review(){if(busy||!hist.length)return;busy=true;const l=L(),lv={...l,ms:Math.min(l.ms,300)},H=hist.slice(),out=[],sides=[];let p=E.fromFen(sf),h=[];
+// Тактика в сыгранных ходах: мат (с видом), шахи, вилка, связка, сквозной удар, вскрытая атака, жертва, выигрыш материала
+const VV={p:1,n:3,b:3,r:5,q:9,k:100},PN={p:'пешкой',n:'конём',b:'слоном',r:'ладьёй',q:'ферзём',k:'королём'},D8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]],N8=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+const isWh=c=>c===c.toUpperCase();
+function attSq(b,i){const c=b[i],t=c.toLowerCase(),x=i&7,y=i>>3,out=[],add=(nx,ny)=>{if(nx>=0&&nx<8&&ny>=0&&ny<8)out.push(ny*8+nx)};
+ if(t==='n')N8.forEach(([p,d])=>add(x+p,y+d));else if(t==='k')D8.forEach(([p,d])=>add(x+p,y+d));
+ else if(t==='p'){const d=isWh(c)?-1:1;add(x-1,y+d);add(x+1,y+d)}
+ else{const d0=t==='b'?4:0,d1=t==='r'?4:8;for(let k=d0;k<d1;k++){let nx=x+D8[k][0],ny=y+D8[k][1];while(nx>=0&&nx<8&&ny>=0&&ny<8){out.push(ny*8+nx);if(b[ny*8+nx])break;nx+=D8[k][0];ny+=D8[k][1]}}}
+ return out}
+function minAtt(b,sq,white){let mn=0;for(let i=0;i<64;i++){const c=b[i];if(!c||isWh(c)!==white)continue;if(attSq(b,i).includes(sq)){const v=VV[c.toLowerCase()];if(!mn||v<mn)mn=v}}return mn}
+function matePat(b1,m,t,w){const ks=b1.indexOf(w?'k':'K'),kx=ks&7,ky=ks>>3,own=c=>c&&isWh(c)===w,adj=[];
+ for(const[p,d]of D8){const x=kx+p,y=ky+d;if(x>=0&&x<8&&y>=0&&y<8)adj.push(y*8+x)}
+ if(t==='n'&&adj.every(s=>b1[s]&&!own(b1[s])))return'удушающий мат';
+ if((ky===0||ky===7)&&'rq'.includes(t)&&(m.t>>3)===ky){const row=ky===0?1:6,sec=adj.filter(s=>(s>>3)===row);if(sec.length&&sec.every(s=>b1[s]&&!own(b1[s])))return'мат на последней горизонтали'}
+ if(t==='q'&&((w&&m.t===13&&b1[34]==='B')||(!w&&m.t===53&&b1[26]==='b')))return'детский мат';
+ return'мат '+PN[t]}
+function tacticsOf(p,m,q){const T=[],b0=p.b,b1=q.b,w=p.t==='w',pc=b0[m.f],t=pc.toLowerCase(),own=c=>c&&isWh(c)===w,cap=b0[m.t]||(t==='p'&&(m.t&7)!==(m.f&7)?'p':''),capV=cap?VV[cap.toLowerCase()]:0,mv=VV[t];
+ const mated=!E.legal(q).length&&E.inCheck(q);
+ if(mated)T.push(matePat(b1,m,m.p||t,w));
+ else if(E.inCheck(q)){const ks=b1.indexOf(w?'k':'K');let n=0,other=false;for(let i=0;i<64;i++){const c=b1[i];if(c&&own(c)&&attSq(b1,i).includes(ks)){n++;if(i!==m.t)other=true}}T.push(n>=2?'двойной шах':other?'вскрытый шах':'шах')}
+ const tg=attSq(b1,m.t).filter(s=>b1[s]&&!own(b1[s])&&VV[b1[s].toLowerCase()]>=3),ma=minAtt(b1,m.t,!w);
+ if(tg.length>=2&&t!=='k'&&!mated&&(!ma||ma>=mv))T.push('вилка '+PN[t]);
+ if('brq'.includes(t)){const d0=t==='b'?4:0,d1=t==='r'?4:8,x=m.t&7,y=m.t>>3;
+  for(let k=d0;k<d1;k++){let nx=x+D8[k][0],ny=y+D8[k][1],f=-1;while(nx>=0&&nx<8&&ny>=0&&ny<8){const s=ny*8+nx,c=b1[s];if(c){if(own(c))break;if(f<0)f=s;else{const va=VV[b1[f].toLowerCase()],vb=VV[c.toLowerCase()];if(vb>va&&vb>=5)T.push('связка');else if(va>vb&&va>=5)T.push('сквозной удар');break}}nx+=D8[k][0];ny+=D8[k][1]}}}
+ for(let i=0;i<64;i++){const c=b1[i];if(!c||!own(c)||i===m.t||'qrb'.indexOf(c.toLowerCase())<0)continue;const bf=new Set(b0[i]?attSq(b0,i):[]);if(attSq(b1,i).some(s=>b1[s]&&!own(b1[s])&&VV[b1[s].toLowerCase()]>=5&&!bf.has(s))){T.push('вскрытая атака');break}}
+ if(E.sacked(p,m,300))T.push('жертва фигуры');
+ if(capV>=3){if(!minAtt(b1,m.t,!w))T.push('выигрыш незащищённой фигуры');else if(capV>mv)T.push('выгодный размен')}
+ if(m.p)T.push('превращение пешки');if(t==='k'&&Math.abs(m.t-m.f)===2)T.push('рокировка');if(t==='p'&&cap&&!b0[m.t])T.push('взятие на проходе');
+ return[...new Set(T)]}
+async function review(){if(busy||!hist.length)return;busy=true;const l=L(),lv={...l,ms:Math.min(l.ms,300)},H=hist.slice(),out=[],sides=[],tags=[],ps=[];let p=E.fromFen(sf),h=[];
  try{for(let i=0;i<H.length;i++){$('#sum').textContent=`Анализ партии: ${i+1} из ${H.length}…`;await new Promise(r=>setTimeout(r,0));
   const u=H[i],m=E.legal(p).find(x=>E.uci(x)===u);if(!m)break;const info=await analyzeAtA(p,h,{...lv,sms:Math.min(l.sms,300)});
-  const c=await classifyA(p,m,info,p.t===me,out.length?out[out.length-1].k:'',h,300);c.bs=info.r.length?E.san(p,info.r[0].m,E.legal(p)):'';out.push(c);sides.push(p.t);h.push(u);p=E.apply(p,m)}}
+  const c=await classifyA(p,m,info,p.t===me,out.length?out[out.length-1].k:'',h,300);c.bs=info.r.length?E.san(p,info.r[0].m,E.legal(p)):'';out.push(c);sides.push(p.t);ps.push(p);h.push(u);const q=E.apply(p,m);tags.push(tacticsOf(p,m,q));p=q}}
  finally{busy=false}
  if(H.join()!==hist.join())return;   // партия изменилась во время анализа
- mi=out;renderMoves();lastRev={out,sides,sans:sans.slice(),f:sf};
+ mi=out;renderMoves();lastRev={out,sides,sans:sans.slice(),f:sf,tags,ps,H};
  const row=(side,name)=>{const xs=out.filter((_,i)=>sides[i]===side),avg=xs.reduce((a,c)=>a+c.loss,0)/Math.max(1,xs.length),c=k=>xs.filter(x=>x.k===k).length;
   const acc=xs.length?xs.reduce((s,c)=>s+Math.max(0,Math.min(100,103.1668*Math.exp(-0.04354*c.pl)-3.1669)),0)/xs.length:0;
   return`<div>${name}: точность ≈ ${acc.toFixed(1)}% · ${ic('blunder')}${c('blunder')} ${ic('mistake')}${c('mistake')} ${ic('inaccuracy')}${c('inaccuracy')} ${ic('miss')}${c('miss')}</div>`};
@@ -205,19 +243,63 @@ async function review(){if(busy||!hist.length)return;busy=true;const l=L(),lv={.
 function save(){try{localStorage.setItem('cp2',JSON.stringify({sf,h:hist,me,li,flip,hint,skill}))}catch(e){}}
 function restore(){try{const d=JSON.parse(localStorage.getItem('cp2'));if(!d||!d.sf)return false;li=d.li|0;skill=Math.max(0,Math.min(3,d.skill===undefined?1:d.skill|0));me=d.me==='b'?'b':'w';flip=!!d.flip;hint=d.hint!==false;$('#hn').checked=hint;
  reset(d.sf);for(const u of d.h||[]){const m=leg.find(x=>E.uci(x)===u);if(!m)break;push(m,true)}go();return true}catch(e){return false}}
-function promo(c){const d=$('#promo');d.hidden=false;d.innerHTML='Превратить в: '+c.map((m,k)=>`<button data-k="${k}">${G[m.p.toUpperCase()]}</button>`).join('');
- d.onclick=e=>{const b=e.target.closest('button');if(!b)return;d.hidden=true;play(c[+b.dataset.k])}}
+function promo(c){const d=$('#promo'),w=pos.t==='w',NM={Q:'Ферзь',R:'Ладья',B:'Слон',N:'Конь'};
+ const btns=c.map((m,k)=>{const P=m.p.toUpperCase();return`<button data-k="${k}" class="pp2"><span class="pc ${w?'w':'b'}">${G[P]}</span><small>${NM[P]||P}</small></button>`}).join('');
+ d.innerHTML=`<div class="promobox" role="dialog" aria-label="Выбор фигуры"><div class="ptitle">Превратить пешку в</div>${btns}<button data-k="-1" class="pcancel">Отмена</button></div>`;
+ d.hidden=false;
+ d.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.k;d.hidden=true;if(k<0){draw();return}play(c[k])}}
 function chips(){$('#lv').innerHTML='<span class="muted">Рейтинг партии:</span>'+E.LV.map((x,i)=>`<button class="${i==li?'on':''}" data-i="${i}">${x.n}</button>`).join('');
  const l=L();$('#lvinfo').innerHTML=`<b>${l.n}</b>: ${l.desc}<br>Точность уровня примерно ${l.acc}%. Игроки такого уровня теряют хотя бы пешку примерно в ${Math.round(l.pb*100)}% ходов.<br>📖 Дебюты: ${[...new Set(Book.list(l.tier))].slice(0,8).join(', ')}…`}
 function skillUI(){$('#skill').innerHTML=SK.map((x,i)=>`<button class="${i===skill?'on':''}" data-s="${i}">${x.n}</button>`).join('');
  $('#skinfo').innerHTML=`<b>Рейтинг партии ${L().n} × ${SK[skill].n}</b><br>🎯 На любом рейтинге цель — победа.<br>${SK[skill].d}`}
-function legend(){$('#legend').innerHTML='<b>Классификация ходов</b><div class="muted">По модели ожидаемых очков chess.com (Classification V2): потеря до 2% — Превосходный, 2–5% — Хороший, 5–10% — Неточность, 10–20% — Ошибка, от 20% — Зевок. Шансы на победу считаются по оценке движка с поправкой на рейтинг партии: чем он ниже, тем снисходительнее оценки. Точные коэффициенты chess.com не публикует, здесь они приближённые.</div>'+Object.values(CLS).map((c,i)=>`<div class="row">${ic(Object.keys(CLS)[i])}<span><b>${c.n}</b> <small>— ${c.d}</small></span></div>`).join('')}
+function legend(){$('#legend').innerHTML='<details><summary><b>Классификация ходов</b></summary><div class="muted">По модели ожидаемых очков chess.com (Classification V2): потеря до 2% — Превосходный, 2–5% — Хороший, 5–10% — Неточность, 10–20% — Ошибка, от 20% — Зевок. Шансы на победу считаются по оценке движка с поправкой на рейтинг партии: чем он ниже, тем снисходительнее оценки. Точные коэффициенты chess.com не публикует, здесь они приближённые.</div>'+Object.values(CLS).map((c,i)=>`<div class="row">${ic(Object.keys(CLS)[i])}<span><b>${c.n}</b> <small>— ${c.d}</small></span></div>`).join('')+'</details>'}
 function recap(){const R=lastRev;if(!R||!R.out.length)return;
- const f0=+(R.f.split(' ')[5])||1,b0=R.f.split(' ')[1]==='b'?1:0,num=i=>(f0+Math.floor((i+b0)/2))+(((i+b0)%2)?'... ':'. ');
+ const f0=+(R.f.split(' ')[5])||1,b0=R.f.split(' ')[1]==='b'?1:0,num=i=>(f0+Math.floor((i+b0)/2))+(((i+b0)%2)?'... ':'. '),mine=i=>R.sides[i]===me,mv=i=>num(i)+R.sans[i];
+ const sec=(t,h)=>`<div class="rh">${t}</div>${h}`;let html=`<b>Разбор партии</b><div class="muted">${over()||'Партия не завершена'} · анализ ведётся за ${me==='w'?'белых':'чёрных'}</div>`;
+ // дебют: где вышли из теории
+ let lv=R.H.length;for(let i=0;i<R.H.length;i++){if(!Book.inDb(BH(R.H.slice(0,i)),R.H[i],200)){lv=i;break}}
+ const op=lv>0?Book.info(BH(R.H.slice(0,lv))):null;let d='';
+ d+=op?`<div class="rc">📖 <b>${op.ru?op.ru+' · ':''}${op.name}</b> (${op.eco})</div>`:'<div class="muted">Дебют не из базы теории.</div>';
+ if(lv>0)d+=`<div class="muted">В теории ${Math.ceil(lv/2)} ход(а) подряд.</div>`;
+ if(lv<R.H.length){const nx=Book.next(BH(R.H.slice(0,lv)),3).map(x=>{const L=E.legal(R.ps[lv]),m=L.find(y=>E.uci(y)===x.u);return m?E.san(R.ps[lv],m,L):''}).filter(Boolean);
+  d+=`<div class="muted">Из теории вышел ${mine(lv)?'<b>ты</b>':'соперник'} на ходу ${mv(lv)}${nx.length?'. Теория рекомендует: '+nx.join(', '):''}.</div>`}
+ html+=sec('Дебют',d);
+ // сильные ходы (мои)
+ const mi2=R.out.map((c,i)=>({c,i})).filter(x=>x.c&&mine(x.i)),line=x=>`<div class="rc">${ic(x.c.k)}<b>${mv(x.i)}</b> — ${CLS[x.c.k].n}${R.tags[x.i].length?' · '+R.tags[x.i].join(', '):''}</div>`;
+ const st1=mi2.filter(x=>x.c.k==='brilliant'||x.c.k==='great').slice(0,6),bestN=mi2.filter(x=>x.c.k==='best'||x.c.k==='excellent').length,real=mi2.filter(x=>x.c.k!=='book').length;
+ let s='';if(st1.length)s+=st1.map(line).join('');else{const bt=mi2.filter(x=>x.c.k==='best'&&R.tags[x.i].length).slice(0,3);s+=bt.length?'<div class="muted">Блестящих и отличных ходов нет. Лучшие ходы с идеей:</div>'+bt.map(line).join(''):'<div class="muted">Блестящих и отличных ходов нет.</div>'}
+ s+=`<div class="muted">Лучших и превосходных ходов: ${bestN} из ${real} (без теории).</div>`;html+=sec('Сильные ходы',s);
+ // тактика
+ const ORD=['мат','вилка','связка','сквозной удар','вскрытая атака','вскрытый шах','двойной шах','жертва фигуры','выигрыш незащищённой фигуры','выгодный размен','взятие на проходе','превращение пешки','шах','рокировка'];
+ const agg=side=>{const M={};R.tags.forEach((tg,i)=>{if((R.sides[i]===me)!==side)return;for(const t of tg){const k=t.startsWith('мат')||t.includes('мат')?'мат':t.startsWith('вилка')?'вилка':t;(M[k]=M[k]||[]).push(i)}});
+  return ORD.filter(k=>M[k]).map(k=>`<div class="rc"><b>${k==='шах'?'Шахи':k[0].toUpperCase()+k.slice(1)}</b>: ${M[k].slice(0,3).map(i=>{const tg=R.tags[i].find(t=>k==='мат'?t.includes('мат'):k==='вилка'?t.startsWith('вилка'):t===k);return mv(i)+(k==='мат'||k==='вилка'?' ('+tg+')':'')}).join(', ')}${M[k].length>3?' и ещё '+(M[k].length-3):''}</div>`).join('')};
+ const tm=agg(true),to=agg(false);html+=sec('Твоя тактика',tm||'<div class="muted">Заметных тактических приёмов в твоих ходах не найдено.</div>');
+ if(to)html+=sec('Тактика соперника',to);
+ // упущенные тактики и главные ошибки
+ const ms=mi2.filter(x=>x.c.k==='miss').slice(0,3);if(ms.length)html+=sec('Упущенные возможности',ms.map(x=>`<div class="rc">${ic('miss')}<b>${mv(x.i)}</b>${x.c.bs&&x.c.bs!==R.sans[x.i]?` — сильнее было ${x.c.bs}`:''}</div>`).join(''));
  const items=R.out.map((c,i)=>({c,i})).filter(x=>x.c&&x.c.pl>=5&&['blunder','mistake','miss','inaccuracy'].includes(x.c.k)).sort((a,b)=>b.c.loss-a.c.loss).slice(0,3);
- $('#recap').innerHTML=`<b>Разбор партии</b><div class="muted">${over()||'Партия не завершена'}</div>`+(items.length?items.map(x=>`<div class="rc">${ic(x.c.k)}<b>${num(x.i)}${R.sans[x.i]}</b> — ${CLS[x.c.k].n}, потеря ${x.c.pl.toFixed(1)}%${x.c.bs&&x.c.bs!==R.sans[x.i]?`<div class="muted">Лучше было: ${x.c.bs}</div>`:''}</div>`).join(''):'<div class="muted">Серьёзных ошибок не найдено</div>')}
+ html+=sec('Главные ошибки',items.length?items.map(x=>`<div class="rc">${ic(x.c.k)}<b>${mv(x.i)}</b> (${mine(x.i)?'ты':'соперник'}) — ${CLS[x.c.k].n}, потеря ${x.c.pl.toFixed(1)}%${x.c.bs&&x.c.bs!==R.sans[x.i]?`<div class="muted">Лучше было: ${x.c.bs}</div>`:''}</div>`).join(''):'<div class="muted">Серьёзных ошибок не найдено</div>');
+ $('#recap').innerHTML=html}
 // --- обработчики ---
-$('#board').onclick=e=>{const s=e.target.closest('.sq');if(!s)return;const i=+s.dataset.i;
+function sqAt(x,y){const r=$('#board').getBoundingClientRect();if(x<r.left||x>r.right||y<r.top||y>r.bottom)return -1;const c=Math.floor((x-r.left)/r.width*8),rr=Math.floor((y-r.top)/r.height*8);const d=rr*8+c;return flip?63-d:d}
+function startDrag(e){if(e.button!==undefined&&e.button!==0)return;const s=e.target.closest&&e.target.closest('.sq');if(!s)return;const i=+s.dataset.i;const p=pos.b[i];
+ if(!p||(typeof Learn!=='undefined'&&Learn.active&&Learn.onSquare&&Learn.onSquare(i)))return;if((p===p.toUpperCase())!==(pos.t==='w')&&!edit)return;
+ const sp=s.querySelector('.pc');if(!sp)return;const g=sp.cloneNode(true);g.className=sp.className+' dragg';g.style.cssText='position:fixed;pointer-events:none;z-index:20;transform:translate(-50%,-50%);font-size:'+(s.getBoundingClientRect().width*1.05)+'px;line-height:1';
+ document.body.appendChild(g);sp.style.opacity='.25';
+ drag={i,g,sp,sx:e.clientX,sy:e.clientY,moved:false};sel=i;draw();
+ const mv=ev=>{if(!drag)return;const x=ev.clientX,y=ev.clientY;if(!drag.moved&&Math.hypot(x-drag.sx,y-drag.sy)<6)return;drag.moved=true;g.style.left=x+'px';g.style.top=(y-(ev.pointerType==='touch'?26:0))+'px';
+  const t=sqAt(x,y);if(t!==dragTo){dragTo=t;draw()}};
+ const up=ev=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);
+  const d=drag;drag=null;dragTo=-1;if(!d)return;d.g.remove();d.sp.style.opacity='';
+  if(!d.moved){draw();return}
+  lastDrag=Date.now();
+  const t=sqAt(ev.clientX,ev.clientY);const cand=t>=0?leg.filter(x=>x.f===d.i&&x.t===t):[];
+  if(cand.length>1){promo(cand);return}
+  if(cand.length){play(cand[0]);return}
+  sel=null;draw()};
+ window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up)}
+if(window.PointerEvent)$('#board').addEventListener('pointerdown',e=>{if(!drag&&!edit&&!(typeof Learn!=='undefined'&&Learn.active&&false))startDrag(e)},{passive:true});
+$('#board').onclick=e=>{if(Date.now()-lastDrag<400)return;const s=e.target.closest('.sq');if(!s)return;const i=+s.dataset.i;
  if(typeof Learn!=='undefined'&&Learn.active&&Learn.onSquare&&Learn.onSquare(i))return;
  if(edit){if(pick!==null){pos.b[i]=pick;pos.e=-1;const b=pos.b;pos.c=(b[60]==='K'&&b[63]==='R'?'K':'')+(b[60]==='K'&&b[56]==='R'?'Q':'')+(b[4]==='k'&&b[7]==='r'?'k':'')+(b[4]==='k'&&b[0]==='r'?'q':'');draw()}return}
  if(over())return;const c=leg.filter(x=>x.f===sel&&x.t===i);
@@ -235,7 +317,7 @@ $('#ed').onclick=()=>{if(!edit){edit=true;pick=null;$('#palT').hidden=false;$('#
 const palClick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p==='stm'){pos.t=pos.t==='w'?'b':'w';renderPal();return}pick=b.dataset.p;renderPal()};
 $('#palT').onclick=palClick;$('#palB').onclick=palClick;
 $('#fl').onclick=()=>{flip=!flip;go()};
-const setSide=c=>{me=c;flip=c==='b';sel=null;go()};
+const setSide=c=>{me=c;flip=c==='b';sel=null;go();if(lastRev)recap()};
 $('#sideW').onclick=()=>setSide('w');$('#sideB').onclick=()=>setSide('b');
 $('#pl').onclick=()=>{const m=leg.find(x=>E.uci(x)===BM);if(m&&pos.t===me)play(m)};
 $('#hn').onchange=e=>{hint=e.target.checked;go()};

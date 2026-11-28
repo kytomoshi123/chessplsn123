@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#262421">
+<meta name="theme-color" content="#04060c">
 <title>ChessPlan — анализ партии и лучший ход</title>
 <link rel="stylesheet" href="style.css"></head>
 <body>
@@ -13,11 +13,14 @@
    <div id="evbar"><div id="evfill"></div></div>
    <div class="bw"><div id="board" class="board"></div><svg id="arrow" viewBox="0 0 80 80"></svg></div>
   </div>
+  <div id="mini" class="mini"></div>
   <div id="palB" class="pal" hidden></div>
   <div class="ctl"><button id="pl" class="go" hidden>✔ Сыграть лучший ход</button></div>
   <div class="ctl"><button id="un">↶ Отменить</button><button id="nw">⟲ Сбросить</button><button id="oc">Только короли</button><button id="ed">✎ Редактор</button><button id="fl">⇅ Перевернуть</button></div>
   <div class="ctl seg"><button id="sideW">Я белыми</button><button id="sideB">Я чёрными</button><label class="hn"><input type="checkbox" id="hn" checked> Подсказки</label></div>
   <div id="promo" hidden></div>
+  <section class="skillbar skillnear" id="skillbar"><b>Моя сила игры</b>
+ <div class="seg" id="skill"></div><div id="skinfo" class="muted"></div></section>
   <div id="mv" class="mv"></div>
  </section>
  <aside class="right">
@@ -47,7 +50,7 @@
   </div>
   <div class="card pcard">
    <b>Импорт с chess.com</b>
-   <div class="ctl"><input id="cu" placeholder="Ник на chess.com" style="flex:1;min-width:120px;padding:8px 10px;border-radius:6px;border:0;background:#3d3a37;color:#fff"><button id="cl">Загрузить</button></div>
+   <div class="ctl"><input id="cu" placeholder="Ник на chess.com" style="flex:1;min-width:120px;padding:8px 10px;border-radius:6px;border:0;background:#15203a;color:#fff"><button id="cl">Загрузить</button></div>
    <div id="cg" class="muted"></div>
   </div>
   <div class="card pcard" id="topic"></div>
@@ -82,8 +85,7 @@
   <div class="card pcard" id="legend"></div>
  </aside>
 </main>
-<section class="skillbar" id="skillbar"><b>Моя сила игры</b>
- <div class="seg" id="skill"></div><div id="skinfo" class="muted"></div></section>
-<footer class="foot">Движок упрощённый (не Stockfish). Классификация ходов — эвристика по оценке движка, не точная копия chess.com. Подсказки на низких рейтингах специально проще.</footer>
-<script defer src="core.js"></script><script defer src="engine.js"></script><script defer src="book-db.js"></script><script defer src="openings.js"></script><script defer src="sf-adapter.js"></script><script defer src="icons.js"></script><script defer src="app.js"></script><script defer src="lessons.js"></script><script defer src="learn.js"></script>
+
+<footer class="foot">Основной движок — Stockfish (если загрузился), иначе встроенный упрощённый. Классификация ходов — приближённая модель chess.com, не точная копия.</footer>
+<script defer src="core.js"></script><script defer src="engine.js"></script><script defer src="book-db.js"></script><script defer src="openings.js"></script><script defer src="sf-adapter.js"></script><script defer src="icons.js"></script><script defer src="app.js"></script><script defer src="lessons.js"></script><script defer src="learn.js"></script><script defer src="anim.js"></script>
 </body></html>

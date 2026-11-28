@@ -2,12 +2,43 @@
 // Работает поверх доски и движка основного приложения (app.js).
 (function(){
 'use strict';
-const LS='cp-learn';let done={};try{done=JSON.parse(localStorage.getItem(LS))||{}}catch(e){}
-const persist=()=>{try{localStorage.setItem(LS,JSON.stringify(done))}catch(e){}};
+const LS='cp-learn',LS2='cp-learn-stats';let done={};try{done=JSON.parse(localStorage.getItem(LS))||{}}catch(e){}
+let S={xp:0,streak:0,last:'',best:0,ok:0,tot:0,first:0,run:0,mistakes:[],ach:{},vis:0,lines:0,traps:0};
+try{S=Object.assign(S,JSON.parse(localStorage.getItem(LS2))||{})}catch(e){}
+const persist=()=>{try{localStorage.setItem(LS,JSON.stringify(done));localStorage.setItem(LS2,JSON.stringify(S))}catch(e){}};
+const dayStr=()=>new Date().toISOString().slice(0,10);
+function touchDay(){const t=dayStr();if(S.last===t)return;const y=new Date(Date.now()-864e5).toISOString().slice(0,10);S.streak=S.last===y?S.streak+1:1;S.last=t;S.best=Math.max(S.best||0,S.streak)}
+const LEVELS=[[0,'Новичок'],[120,'Ученик'],[300,'Любитель'],[600,'Знаток'],[1000,'Мастер'],[1600,'Гроссмейстер']];
+const levelOf=x=>{let r=LEVELS[0];for(const L of LEVELS)if(x>=L[0])r=L;return r};
+const nextLevel=x=>LEVELS.find(L=>L[0]>x)||null;
+const ACH=[
+ ['first','🌱 Первый шаг','Пройди первый урок',()=>doneCount()>=1],
+ ['sharp','🎯 Острый глаз','5 задач подряд с первой попытки',()=>S.run>=5],
+ ['vision','👁 Зоркий','10 из 10 в тренажёре видения',()=>S.vis>=10],
+ ['trap','🪤 Не попадусь','Пройди 3 задания на ловушки и защиту',()=>S.traps>=3],
+ ['lines','📚 Теоретик','Пройди 3 дебюта до конца',()=>S.lines>=3],
+ ['streak3','🔥 Серия','Занимайся 3 дня подряд',()=>S.streak>=3],
+ ['half','⭐ Половина пути','Пройди 25 заданий',()=>doneCount()>=25],
+ ['all','🏆 Все темы','Пройди все 50 заданий',()=>doneCount()>=items().length]];
+function toast(h){const t=document.createElement('div');t.className='toast';t.innerHTML=h;document.body.appendChild(t);setTimeout(()=>t.remove(),3200)}
+function checkAch(){for(const[id,name,,ok]of ACH){if(!S.ach[id]&&ok()){S.ach[id]=dayStr();toast('<b>Достижение!</b> '+name);persist()}}}
+function gain(n){const before=levelOf(S.xp)[1];S.xp+=n;const after=levelOf(S.xp)[1];persist();if(after!==before)toast('<b>Новый уровень:</b> '+after+'!');checkAch()}
+function markRight(first,it){S.ok++;S.tot++;touchDay();if(first){S.first++;S.run++}else S.run=0;
+ if(it.type==='puzzle'||it.type==='avoid'||it.type==='drill')gain(first?15:8);}
+function markWrong(it){S.tot++;S.run=0;touchDay();if(it&&!S.mistakes.includes(it.id)){S.mistakes.push(it.id);if(S.mistakes.length>40)S.mistakes.shift()}persist()}
+const acc=()=>S.tot?Math.round(S.ok/S.tot*100):0;
 const Lr=globalThis.Learn={active:false};
 let cur=null,st={},TM=[];
 const root=()=>$('#learn'),later=(f,ms)=>{TM.push(setTimeout(f,ms))},clearT=()=>{TM.forEach(clearTimeout);TM=[]};
+const idx0=s=>'abcdefgh'.indexOf(s[0])+(8-s[1])*8;
 const sqn=i=>'abcdefgh'[i&7]+(8-(i>>3)),R=n=>Math.floor(Math.random()*n);
+// Что усвоено в уроке: явное поле learn, иначе — по типу задания
+function learned(it){if(it.learn)return it.learn;
+ if(it.type==='line')return 'Ход за ход дебют: '+it.title.replace(/\s*\(.*\)$/,'')+'. Главная мысль: '+it.plan;
+ if(it.type==='puzzle'||it.type==='avoid'||it.type==='drill')return it.explain||it.text;
+ if(it.type==='game')return 'Разобрали партию «'+it.title+'»: обрати внимание на ключевые жертвы и на то, как атака развивалась по ходам.';
+ if(it.type==='vision')return 'Тренировка видения доски: «'+it.title+'». Чем чаще называешь поля и ходы без подсказок, тем быстрее их видишь.';
+ if(it.type==='text')return it.title;return ''}
 const items=()=>LESSONS.flatMap(M=>M.items),doneCount=()=>items().filter(x=>done[x.id]).length;
 const rank=n=>n<5?'Новичок':n<15?'Ученик':n<30?'Любитель':'Сильный любитель';
 const say=(h,k)=>{const e=$('#lmsg');if(e){e.innerHTML=h;e.className='lmsg '+(k||'')}};
@@ -28,29 +59,46 @@ function dbPosition(minPly,maxPly){const L=(typeof OPDB!=='undefined'&&OPDB.leng
  return E.start()}
 // ---------- меню ----------
 function setStart(){reset(STD);me='w';flip=false;LM.clear();clearArrow();draw()}
-function menu(){cur=null;st={};clearT();const total=items().length,dn=doneCount();
- root().innerHTML=`<div class="lhd"><b>Обучение</b><span class="chip">${rank(dn)}</span></div><div class="lprog"><div style="width:${Math.round(dn/total*100)}%"></div></div><div class="muted">Пройдено ${dn} из ${total}. Выбери тему и решай задания на доске слева.</div>`+
- LESSONS.map((M,mi)=>`<div class="lmod"><b>${M.title}</b><div class="muted">${M.sub}</div><div class="lgrid">${M.items.map((it,ii)=>`<button class="litem ${done[it.id]?'dn':''}" data-m="${mi}" data-i="${ii}">${done[it.id]?'✓ ':''}${it.title}</button>`).join('')}</div></div>`).join('');
+// Категории в начале раздела: каждая ведёт к первой теме с подходящим названием
+const CATS=[['📖 Дебюты',/^Дебюты/],['🪤 Ловушки',/^Ловушки/],['⚔️ Тактика',/^Тактика/],['♟ Эндшпиль',/^Эндшпиль/],['👁 Видение',/^Видение/],['📏 Правила',/^Правила/],['✅ Чек-лист',/^Чек-лист/],['🏛 Партии',/^Знаменитые/]];
+function catNav(){return'<div class="catnav">'+CATS.map(([name,re])=>{const i=LESSONS.findIndex(M=>re.test(M.title));return i<0?'':`<button data-act="goto" data-a="${i}">${name}</button>`}).filter(Boolean).join('')+'</div>'}
+function dailyItem(){const P=items().filter(x=>x.type==='puzzle'),n=P.length;if(!n)return null;const d=Math.floor(Date.now()/864e5);return P[d%n]}
+function menu(){cur=null;st={};clearT();const total=items().length,dn=doneCount(),lv=levelOf(S.xp),nx=nextLevel(S.xp),pct=nx?Math.round((S.xp-lv[0])/(nx[0]-lv[0])*100):100;
+ const ach=ACH.map(([id,name,desc])=>`<span class="ach ${S.ach[id]?'got':''}" title="${desc}">${name}</span>`).join('');
+ const dl=dailyItem();
+ root().innerHTML=`<div class="lhd"><b>Обучение</b><span class="chip">${lv[1]}</span></div>${catNav()}
+ <div class="xpbar"><div style="width:${pct}%"></div></div><div class="muted">${S.xp} XP${nx?' · до «'+nx[1]+'» ещё '+(nx[0]-S.xp):' · максимальный уровень'}</div>
+ <div class="stats"><div><b>${dn}/${total}</b><span>пройдено</span></div><div><b>${acc()}%</b><span>точность</span></div><div><b>🔥 ${S.streak}</b><span>дней подряд</span></div></div>
+ <div class="lbtn"><button data-act="daily" class="go big">⚡ Задача дня</button>${S.mistakes.length?`<button data-act="mistakes">🔁 Повтори ошибки (${S.mistakes.length})</button>`:''}</div>
+ <div class="lprog"><div style="width:${Math.round(dn/total*100)}%"></div></div>
+ <div class="achs">${ach}</div>`+
+ LESSONS.map((M,mi)=>`<div class="lmod" id="lsec-${mi}"><b>${M.title}</b><div class="muted">${M.sub}</div><div class="lgrid">${M.items.map((it,ii)=>`<button class="litem ${done[it.id]?'dn':''}" data-m="${mi}" data-i="${ii}">${done[it.id]?'✓ ':''}${it.title}</button>`).join('')}</div></div>`).join('');
  setStart()}
+
 function frame(it,extra){const mod=LESSONS[cur.m];root().innerHTML=`<div class="lhd"><button data-act="back">← К списку</button><span class="muted">${mod.title}</span></div><h3>${it.title}</h3><div class="ltext">${extra||''}</div><div id="lmsg" class="lmsg"></div><div class="lbtn" id="lbtn"></div>`}
 function btns(list){$('#lbtn').innerHTML=list.map(([a,t,c])=>`<button data-act="${a}" class="${c||''}">${t}</button>`).join('')}
 function open(mi,ii){clearT();cur={m:mi,i:ii};const it=LESSONS[mi].items[ii];st={it,tries:0,over:false};LM.clear();clearArrow();
  const T={text:openText,puzzle:openPuzzle,avoid:openPuzzle,drill:openDrill,line:openLine,game:openGame,vision:openVision}[it.type];T(it)}
-function finish(it){done[it.id]=true;persist();st.over=true;const nx=LESSONS[cur.m].items[cur.i+1];
- btns([['retry','Ещё раз'],nx?['next','Дальше →','go']:['back','К списку','go']])}
+function summary(it){const prev=it.type==='line'||it.type==='vision'?(($('#lmsg')&&$('#lmsg').innerHTML)||''):it.type==='puzzle'?'✅ Верно!':it.type==='avoid'?'✅ Хороший ход!':'';const L=learned(it);return(prev?prev+'<br>':'')+'<div class="learned"><b>🎓 Чему ты научился:</b> '+L+'</div>'}
+function finish(it){const was=!!done[it.id];done[it.id]=true;st.over=true;touchDay();
+ if(!was){gain(it.type==='game'?30:it.type==='line'?40:30);}
+ if(it.type==='line'&&!was)S.lines++;if(it.type==='avoid'||/^t\d|^r4|^o\d/.test(it.id)&&it.type==='avoid')S.traps++;if(it.type==='avoid')S.traps=S.traps;
+ if(it.type==='vision')S.vis=Math.max(S.vis,st.score||0);
+ persist();checkAch();const nx=LESSONS[cur.m].items[cur.i+1];say(summary(it),'ok');
+ btns([['retry','Ещё раз'],nx?['next','Дальше →','go big']:['back','К списку','go big']])}
 // ---------- текст ----------
-function openText(it){frame(it,it.body);setStart();done[it.id]=true;persist();const nx=LESSONS[cur.m].items[cur.i+1];btns([nx?['next','Дальше →','go']:['back','К списку','go']])}
+function openText(it){frame(it,it.body);setStart();done[it.id]=true;persist();const nx=LESSONS[cur.m].items[cur.i+1];say(summary(it),'ok');btns([nx?['next','Дальше →','go big']:['back','К списку','go big']])}
 // ---------- задачи на один ход ----------
 function openPuzzle(it){frame(it,it.text);setBoard(it.fen);st.tries=0;st.over=false;say('Твой ход ('+(me==='w'?'белые':'чёрные')+').');btns([['hint','Подсказка'],['retry','Заново']])}
 function onPuzzle(m){if(st.over)return;const it=st.it,u=E.uci(m),q=E.apply(pos,m);
  if(it.type==='puzzle'){
-  if(it.accept.includes(u)){push(m,true);go();clearArrow();say('✅ Верно! '+it.explain,'ok');finish(it)}
-  else{st.tries++;flash(m.t);say('❌ Не то. '+(st.tries>=2?'Нажми «Подсказка».':'Подумай: что можно взять, чем сделать шах или создать угрозу?'),'bad')}return}
+  if(it.accept.includes(u)){const first=st.tries===0;markRight(first,it);if(it.type==='puzzle'&&S.mistakes.includes(it.id)){S.mistakes=S.mistakes.filter(x=>x!==it.id);persist()}push(m,true);go();clearArrow();say('✅ Верно! '+it.explain+(first?' <b>Без ошибок!</b>':''),'ok');finish(it)}
+  else{st.tries++;markWrong(it);flash(m.t);say('❌ Не то. '+(st.tries>=2?'Нажми «Подсказка».':'Подумай: что можно взять, чем сделать шах или создать угрозу?'),'bad')}return}
  // avoid
  let bad='';if(it.kind==='nomate1'&&mate1(q))bad='после этого хода у соперника есть мат в один ход.';
  if(it.kind==='nostalemate'){if(!E.legal(q).length&&!E.inCheck(q))bad='это пат: ничья!';else if(E.legal(q).some(x=>q.b[x.t]))bad='соперник может взять твою фигуру.'}
- if(bad){st.tries++;flash(m.t);say('❌ Не годится: '+bad,'bad')}
- else{push(m,true);go();say('✅ Хороший ход! '+it.explain,'ok');finish(it)}}
+ if(bad){st.tries++;markWrong(it);flash(m.t);say('❌ Не годится: '+bad,'bad')}
+ else{const first=st.tries===0;markRight(first,it);push(m,true);go();say('✅ Хороший ход! '+it.explain,'ok');finish(it)}}
 // ---------- упражнения против движка ----------
 function openDrill(it){frame(it,it.text);setBoard(it.fen,'w');st.moves=0;st.q0=pos.b.filter(c=>c==='Q').length;st.over=false;say('Играй за белых. Осталось ходов: '+it.maxMoves+'.');btns([['hint','Подсказка'],['retry','Заново']]);if(pos.t!==me)later(oppDrill,500)}
 function checkEnd(){const it=st.it;
@@ -87,8 +135,8 @@ function nextRound(){if(!Lr.active)return;LM.clear();clearArrow();st.sel=new Set
   setBoard(E.toFen(s,0,1),'w');st.target=cands[R(cands.length)];LM.set(st.target,'hl2');draw();st.goal=new Set(attacks(pos.b,st.target));say(pre+'Отметь все поля, которые атакует подсвеченная фигура, и нажми «Проверить».');btns([['check','Проверить','go']])}
  else if(k==='check'){let s,chk=[];for(let t=0;t<60&&!chk.length;t++){s=dbPosition(6,14);chk=E.legal(s).filter(m=>E.inCheck(E.apply(s,m)))}
   setBoard(E.toFen(s,0,1));st.done=false;say(pre+'Ходят '+(me==='w'?'белые':'чёрные')+'. Найди любой ход, который ставит шах.');btns([['skip','Пропустить']])}}
-function endVision(){const need=Math.ceil(st.total*.8),okk=st.score>=need;blank(false);say((okk?'✅ ':'')+'Результат: <b>'+st.score+' из '+st.total+'</b>. '+(okk?'Тема пройдена!':'Нужно минимум '+need+'. Попробуй ещё раз.'),okk?'ok':'bad');
- if(okk){done[st.it.id]=true;persist()}const nx=LESSONS[cur.m].items[cur.i+1];btns([['retry','Ещё раз'],nx?['next','Дальше →','go']:['back','К списку','go']])}
+function endVision(){S.vis=Math.max(S.vis,st.score||0);const need=Math.ceil(st.total*.8),okk=st.score>=need;blank(false);say((okk?'✅ ':'')+'Результат: <b>'+st.score+' из '+st.total+'</b>. '+(okk?'Тема пройдена!':'Нужно минимум '+need+'. Попробуй ещё раз.'),okk?'ok':'bad');
+ if(okk){done[st.it.id]=true;persist();say(summary(st.it),'ok')}const nx=LESSONS[cur.m].items[cur.i+1];btns([['retry','Ещё раз'],nx?['next','Дальше →','go big']:['back','К списку','go big']])}
 function answer(good){if(st.answered)return;st.answered=true;if(good)st.score++;later(nextRound,good?600:1100)}
 function onSquareV(i){const k=st.kind;if(st.answered)return true;
  if(k==='find'){if(i===st.target){LM.set(i,'ok');say('✅ Верно!','ok');answer(true)}else{LM.set(i,'bad');LM.set(st.target,'ok');say('❌ Это '+sqn(i)+'. Нужное поле показано зелёным.','bad');answer(false)}draw();return true}
@@ -102,12 +150,17 @@ function onCheck(m){if(st.answered)return;const q=E.apply(pos,m);if(E.inCheck(q)
 Lr.onUser=m=>{const it=st.it;if(!it)return;if(it.type==='puzzle'||it.type==='avoid')onPuzzle(m);else if(it.type==='drill')onDrill(m);else if(it.type==='line')onLine(m);else if(it.type==='vision'&&st.kind==='check')onCheck(m)};
 Lr.onSquare=i=>{const it=st.it;if(!it)return false;if(it.type==='vision')return onSquareV(i);if(it.type==='game'||it.type==='text')return true;return false};
 function hint(){const it=st.it;if(!it)return;
- if(it.type==='puzzle'){const u=it.accept[0];$('#arrow').innerHTML=arrow(u,'#22c55e',3.2,.9);say('Лучший ход показан стрелкой.')}
+ if(it.type==='puzzle'){const u=it.accept[0];st.hl=(st.hl||0)+1;
+  if(st.hl===1){LM.set(idx0(u.slice(0,2)),'hl');draw();say('💡 Подсказка 1: обрати внимание на подсвеченную фигуру.')}
+  else{$('#arrow').innerHTML=arrow(u,'#22c55e',3.2,.9);say('💡 Подсказка 2: лучший ход показан стрелкой.')}}
  else if(it.type==='line'){const u=st.moves[st.i];if(u&&pos.t===me){$('#arrow').innerHTML=arrow(u,'#22c55e',3.2,.9);say('Ход из теории показан стрелкой.')}}
  else if(it.type==='drill'&&pos.t===me&&!st.over){const key=st;say('Считаю подсказку…');best(pos,400).then(u=>{if(!Lr.active||st!==key||st.over||pos.t!==me)return;$('#arrow').innerHTML=arrow(u,'#22c55e',3.2,.9);say('Подсказка: лучший ход показан стрелкой.')})}
  else if(it.type==='avoid'){say('Подсказка: '+(it.kind==='nomate1'?'найди ход, который закрывает f7 или отгоняет ферзя.':'проверь, что у чёрного короля остаётся поле для хода.'))}}
 function act(a,d){
  if(a==='back')return menu();
+ if(a==='goto'){const el=document.getElementById('lsec-'+d);if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});return}
+ if(a==='daily'){const it=dailyItem();if(it){const mi=LESSONS.findIndex(M=>M.items.includes(it));open(mi,LESSONS[mi].items.indexOf(it))}return}
+ if(a==='mistakes'){const id=S.mistakes[R(S.mistakes.length)];for(let m=0;m<LESSONS.length;m++){const i=LESSONS[m].items.findIndex(x=>x.id===id);if(i>=0)return open(m,i)}return}
  if(a==='next'){const M=LESSONS[cur.m];return cur.i+1<M.items.length?open(cur.m,cur.i+1):menu()}
  if(a==='retry')return open(cur.m,cur.i);
  if(a==='hint')return hint();
@@ -120,6 +173,6 @@ function bind(){const r=root();if(!r||r._b)return;r._b=1;r.onclick=e=>{const b=e
 function tabs(){$('#tabPlay').className=Lr.active?'':'on';$('#tabLearn').className=Lr.active?'on':''}
 function enter(){if(Lr.active)return;Lr.active=true;document.body.classList.add('learn');edit=false;bind();tabs();menu()}
 function leave(){if(!Lr.active)return;clearT();Lr.active=false;document.body.classList.remove('learn');LM.clear();clearArrow();tabs();if(!restore())reset()}
-Lr.act=act;Lr.showGame=showGame;Lr.enter=enter;Lr.leave=leave;Lr.open=open;Lr.menu=menu;Lr.state=()=>st;Lr.attacks=attacks;
+Lr.act=act;Lr.stats=()=>S;Lr.acc=acc;Lr.ach=()=>S.ach;Lr.mark=(ok,it)=>ok?markRight(true,it):markWrong(it);Lr.showGame=showGame;Lr.enter=enter;Lr.leave=leave;Lr.open=open;Lr.menu=menu;Lr.state=()=>st;Lr.attacks=attacks;
 const tp=$('#tabPlay'),tl=$('#tabLearn');if(tp)tp.onclick=leave;if(tl)tl.onclick=enter;
 })();
