@@ -3,20 +3,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#04060c">
 <title>ChessPlan — анализ партии и лучший ход</title>
-<link rel="stylesheet" href="style.css"></head>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ChessPlan"><link rel="stylesheet" href="style.css?v=2026-11-28-r14"></head>
 <body>
 <header class="top"><b>♞ ChessPlan</b><div class="tabs"><button id="tabPlay" class="on">Подсказки</button><button id="tabLearn">Обучение</button></div><div class="chips" id="lv"></div></header>
 <main class="wrap">
  <section class="left">
-  <div id="palT" class="pal" hidden></div>
+  <div id="palT" class="pal"></div>
   <div class="boardrow">
    <div id="evbar"><div id="evfill"></div></div>
    <div class="bw"><div id="board" class="board"></div><svg id="arrow" viewBox="0 0 80 80"></svg></div>
   </div>
   <div id="mini" class="mini"></div>
-  <div id="palB" class="pal" hidden></div>
+  <div id="palB" class="pal"></div>
   <div class="ctl"><button id="pl" class="go" hidden>✔ Сыграть лучший ход</button></div>
-  <div class="ctl"><button id="un">↶ Отменить</button><button id="nw">⟲ Сбросить</button><button id="oc">Только короли</button><button id="ed">✎ Редактор</button><button id="fl">⇅ Перевернуть</button></div>
+  <div class="ctl"><button id="un">↶ Отменить</button><button id="nw">⟲ Сбросить</button><button id="oc">Только короли</button><button id="fl">⇅ Перевернуть</button></div>
   <div class="ctl seg"><button id="sideW">Я белыми</button><button id="sideB">Я чёрными</button><label class="hn"><input type="checkbox" id="hn" checked> Подсказки</label></div>
   <div id="promo" hidden></div>
   <section class="skillbar skillnear" id="skillbar"><b>Моя сила игры</b>
@@ -55,6 +55,7 @@
   </div>
   <div class="card pcard" id="topic"></div>
   <div class="card pcard" id="recap"></div>
+  <div class="card" id="installcard"><b>📲 Установить на телефон</b><div class="muted">ChessPlan откроется с экрана, как приложение, и будет работать без интернета (кроме анализа Stockfish при первом запуске).</div><div class="btns"><button id="install" class="go" hidden>Установить</button></div><div id="installmsg" class="muted"></div></div>
   <details class="card pcard">
    <summary><b>Stockfish</b></summary>
    <p>Stockfish включён в сайт: файлы <b>stockfish-19-lite-single.js</b> и <b>.wasm</b> должны лежать рядом с index.html.</p>
@@ -86,6 +87,7 @@
  </aside>
 </main>
 
-<footer class="foot">Основной движок — Stockfish (если загрузился), иначе встроенный упрощённый. Классификация ходов — приближённая модель chess.com, не точная копия.</footer>
-<script defer src="core.js"></script><script defer src="engine.js"></script><script defer src="book-db.js"></script><script defer src="openings.js"></script><script defer src="sf-adapter.js"></script><script defer src="icons.js"></script><script defer src="app.js"></script><script defer src="lessons.js"></script><script defer src="learn.js"></script><script defer src="anim.js"></script>
+<footer class="foot"><span id="ver">Версия 2026-11-28-r14</span> · Основной движок — Stockfish (если загрузился), иначе встроенный упрощённый. Классификация ходов — приближённая модель chess.com, не точная копия.</footer>
+<script defer src="core.js?v=2026-11-28-r14"></script><script defer src="engine.js?v=2026-11-28-r14"></script><script defer src="book-db.js?v=2026-11-28-r14"></script><script defer src="openings.js?v=2026-11-28-r14"></script><script defer src="sf-adapter.js?v=2026-11-28-r14"></script><script defer src="icons.js?v=2026-11-28-r14"></script><script defer src="app.js?v=2026-11-28-r14"></script><script defer src="lessons.js?v=2026-11-28-r14"></script><script defer src="learn.js?v=2026-11-28-r14"></script><script defer src="pwa.js"></script><script defer src="anim.js?v=2026-11-28-r14"></script>
+<div class="credit">сделано kytomoshi и claude</div>
 </body></html>

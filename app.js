@@ -45,8 +45,9 @@ function classify(p,m,info,isMe,prevK,hs){const u=E.uci(m),r=info.r,l=L(),k=l.k,
  if(i===0||pl<=0.1)kls='best';else if(pl<2)kls='excellent';else if(pl<5)kls='good';else if(pl<10)kls='inaccuracy';else if(pl<20)kls='mistake';else kls='blunder';
  if(kls==='best'||kls==='excellent'){
   // Блестящий: хорошая жертва фигуры; после неё не плохо; без неё позиция не была полностью выигранной (щедрее для новичков)
-  const nonSac=others.find(o=>!E.sacked(p,o.m,gen?200:300)),epN=nonSac?EPf(nonSac.s,k):0;
-  if(E.sacked(p,m,gen?200:300)&&epP>=(gen?0.40:0.45)&&epN<0.90)kls='brilliant';
+  // По тексту Chess.com: жертва; после неё позиция не плохая (EP не ниже порога); до хода позиция не была абсолютно выигранной
+  const epBefore=EPf(r[0].s,k);
+  if(E.sacked(p,m,gen?200:300)&&epP>=(gen?0.40:0.45)&&epBefore<0.90)kls='brilliant';
   // Отличный: критичный ход (проигрыш→равно, равно→выигрыш или единственный хороший ход)
   else if(alt&&(catOf(epA)<catOf(epP)||epP-epA>=(gen?0.10:0.15)))kls='great';
  }
@@ -68,13 +69,17 @@ function arrows(r,bu,l){const k=l.k,top=r[0],sec=r[1],gap=sec&&!sec.ub?EPf(top.s
 const SQ=[];
 function initBoard(){const bd=$('#board');bd.innerHTML='';SQ.length=0;for(let d=0;d<64;d++){const e=document.createElement('div'),s=document.createElement('span'),im=document.createElement('img');s.className='pc';im.className='ic badge';im.hidden=true;const cr=document.createElement('span'),cf=document.createElement('span');cr.className='co cr';cf.className='co cf';e.append(s);e.append(im);e.append(cr);e.append(cf);bd.append(e);SQ.push({e,s,im,cr,cf,rt:'',ft:'',cls:'',ch:'',bk:''})}}
 let anim=null,drag=null,dragTo=-1,lastDrag=0;
-function animMove(m){if(!m)return;const fr=SQ.find(q=>(+q.e.dataset.i)===m.f),to2=SQ.find(q=>(+q.e.dataset.i)===m.t);
- if(!fr||!to2||!window.matchMedia||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const pc=fr.s,bd=$('#board').getBoundingClientRect(),a=fr.e.getBoundingClientRect(),b=to2.e.getBoundingClientRect(),dx=b.left-a.left,dy=b.top-a.top;
- const ghost=pc.cloneNode(true);ghost.className=pc.className+' ghost';ghost.style.cssText=`position:fixed;left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px;display:flex;align-items:center;justify-content:center;z-index:9;pointer-events:none;transition:transform .18s ease-out;transform:translate(0,0)`;
- document.body.appendChild(ghost);pc.style.visibility='hidden';
- requestAnimationFrame(()=>requestAnimationFrame(()=>{ghost.style.transform=`translate(${dx}px,${dy}px)`}));
- setTimeout(()=>{ghost.remove();pc.style.visibility=''},200)}
+// Плавное перемещение фигуры: после перерисовки доски фигура стартует с места предыдущей клетки и скользит на новую
+let pendingFlip=null;
+function animMove(m){pendingFlip=m}
+function flipAnim(m){try{flipAnim0(m)}catch(e){}}
+function flipAnim0(m){if(!m||!SQ.length)return;const rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const de=SQ.find(q=>+q.e.dataset.i===m.t),se=SQ.find(q=>+q.e.dataset.i===m.f);if(!de||!se||!de.s.textContent)return;
+ const sp=de.s;if(rm){sp.style.transition='';sp.style.transform='';return}
+ const a=se.e.getBoundingClientRect(),b=de.e.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;
+ sp.style.transition='none';sp.style.transform='translate('+dx+'px,'+dy+'px)';void sp.offsetWidth;
+ sp.style.transition='transform .2s ease-out';sp.style.transform='translate(0,0)';
+ clearTimeout(sp._ft);sp._ft=setTimeout(()=>{sp.style.transition='';sp.style.transform=''},260)}
 function draw(){if(!SQ.length)initBoard();const lu=hist.length?hist[hist.length-1]:'',lf=lu?idx(lu.slice(0,2)):-1,lt=lu?idx(lu.slice(2,4)):-1,lk=mi.length?mi[mi.length-1]:null,hasI=typeof ICONS!=='undefined';
  for(let d=0;d<64;d++){const i=flip?63-d:d,c=pos.b[i],q=SQ[d],cl='sq '+(((i&7)+(i>>3))&1?'d':'l')+(sel===i?' sel':'')+((i===lf||i===lt)?' last':'')+(sel!==null&&leg.some(m=>m.f===sel&&m.t===i)?' tg':'')+(LM.has(i)?' '+LM.get(i):'');
   const rt=(d&7)===0?String(8-(i>>3)):'',ft=(d>>3)===7?'abcdefgh'[i&7]:'';if(q.rt!==rt){q.cr.textContent=rt;q.rt=rt}if(q.ft!==ft){q.cf.textContent=ft;q.ft=ft}
@@ -168,11 +173,22 @@ async function think(t){if(t!==tk)return;if(over()){$('#hint').textContent='';re
  else if(Math.min(L().cap,L().sms*SK[skill].t)>250){const q=await analyzeAtA(pos,hist,null,stale,.2);if(stale()||!q)return;show(q,t)}
  const full=await analyzeAtA(pos,hist,null,stale,fr);if(stale()||!full)return;show(full,t);finish(t,mine,full)}
 const PIECES=['K','Q','R','B','N','P'];
-function renderPal(){const mk=(col)=>PIECES.map(x=>{const ch=col==='w'?x:x.toLowerCase();return`<button data-p="${ch}" class="${pick===ch?'on':''}"${col==='w'?' data-w=1':''}>${G[x]}</button>`}).join('')+`<button data-p="" class="${pick===''?'on':''}">✕</button>`+`<button data-p="stm">ход: ${pos.t==='w'?'белых':'чёрных'}</button>`;
- $('#palT').innerHTML=mk('b');$('#palB').innerHTML=mk('w')}
+// Расстановка: фигуры ставятся из палитр (сверху — чёрные, снизу — белые) в любую клетку; фигура, снятая за доску, исчезает
+let setupOnly=false;
+function setPosition(b,t){const keepPick=pick;const c=(b[60]==='K'&&b[63]==='R'?'K':'')+(b[60]==='K'&&b[56]==='R'?'Q':'')+(b[4]==='k'&&b[7]==='r'?'k':'')+(b[4]==='k'&&b[0]==='r'?'q':'');
+ const base={b,t,c,e:-1};
+ if(!b.includes('K')||!b.includes('k')){pos=base;setupOnly=true;sf=STD;stack=[];hist=[];sans=[];mi=[];keys=[key(pos)];leg=[];hm=0;sel=null;msg='';pick=keepPick;go();return}
+ const f=E.toFen(base,0,1);let ok=true;try{E.fromFen(f)}catch(e){ok=false}
+ if(ok){reset(f);pick=keepPick;renderPal();return}
+ pos=base;setupOnly=true;sf=STD;stack=[];hist=[];sans=[];mi=[];keys=[key(pos)];leg=[];hm=0;sel=null;msg='';pick=keepPick;go()}
+function placeAt(i,piece){const b=pos.b.slice();if(piece==='K'||piece==='k'){const k=b.indexOf(piece);if(k>=0&&k!==i)b[k]=''}b[i]=piece||'';setPosition(b,pos.t)}
+function renderPal(){const btn=(ch,label)=>`<button data-p="${ch}" class="${pick===ch?'on':''}"${ch&&ch===ch.toUpperCase()&&ch!=='stm'?' data-w=1':''}>${label}</button>`;
+ const row=col=>PIECES.map(x=>{const ch=col==='w'?x:x.toLowerCase();return`<button data-p="${ch}" class="pp3 ${pick===ch?'on':''}" title="${col==='w'?'Белая':'Чёрная'} ${({K:'король',Q:'ферзь',R:'ладья',B:'слон',N:'конь',P:'пешка'})[x]}"><span class="pc ${col==='w'?'w':'b'}">${G[x]}</span></button>`}).join('')+`<button data-p="" class="pp3 ${pick===''?'on':''}" title="Стереть фигуру">✕</button>`;
+ $('#palT').innerHTML=row('b');
+ $('#palB').innerHTML=row('w')+`<button data-p="stm" class="pp3 stm" title="Кто ходит сейчас">${pos&&pos.t==='w'?'Ход ⚪':'Ход ⚫'}</button>`}
 function go(){const t=++tk;if(PKEYS.has(ckey(pos,null,1))||PKEYS.has(ckey(pos,null,.5))){ADOPT.add(ckey(pos,null,1));ADOPT.add(ckey(pos,null,.5))}ptk++;if(SF.stopStale)SF.stopStale();
- if(edit){draw();$('#arrow').innerHTML='';$('#pl').hidden=true;$('#hint').textContent='Редактор: выбери фигуру сверху или снизу и ставь на доску (✕ — стереть)';$('#st').textContent='Режим редактора';$('#st').className='edit';renderPal();return}
- $('#st').className='';draw();$('#arrow').innerHTML='';if(typeof Learn!=='undefined'&&Learn.active){if(Learn.afterGo)Learn.afterGo();return}$('#pl').hidden=true;$('#hint').textContent='';$('#alt').textContent='';$('#lines').innerHTML='';status();renderMoves();save();
+ if(setupOnly){draw();renderPal();$('#arrow').innerHTML='';$('#pl').hidden=true;$('#alt').textContent='';$('#lines').innerHTML='';$('#hint').textContent=(!pos.b.includes('K')||!pos.b.includes('k'))?'Поставь оба короля':'Позиция некорректна: сторона, которая не ходит, стоит под шахом';$('#st').className='edit';$('#st').textContent='Расстановка фигур';$('#gr').textContent='';$('#mini').textContent='';return}
+ setupOnly=false;$('#st').className='';draw();renderPal();if(pendingFlip){const pf=pendingFlip;pendingFlip=null;flipAnim(pf)}$('#arrow').innerHTML='';if(typeof Learn!=='undefined'&&Learn.active){if(Learn.afterGo)Learn.afterGo();return}$('#pl').hidden=true;$('#hint').textContent='';$('#alt').textContent='';$('#lines').innerHTML='';status();renderMoves();save();
  if(over()){if(!autoRev&&hist.length){autoRev=true;review().then(recap)}return}$('#hint').textContent='Считаю…';$('#mini').textContent='Считаю…';setTimeout(()=>think(t).catch(()=>{$('#hint').textContent='Ошибка расчёта, попробуй ещё раз'}),20)}
 function push(m,quiet){const p=pos,isMe=p.t===me,u=E.uci(m),hs=hist.slice(),pk=lastK();
  mi.push(null);sans.push(E.san(p,m,leg));stack.push([p,hm]);hist.push(u);
@@ -181,7 +197,7 @@ function push(m,quiet){const p=pos,isMe=p.t===me,u=E.uci(m),hs=hist.slice(),pk=l
 function gradeLater(...g){GQ.push(g);setTimeout(flushGrades,5000)}
 async function gradeOne(p,m,isMe,pk,hs,ix,u){try{const info=peek(p)||await analyzeAtA(p,hs,null,null,.5);if(!info)return;const c=await classifyA(p,m,info,isMe,pk,hs);
  if(hist[ix]!==u)return;mi[ix]=c;if(ix===hist.length-1)msg=(isMe?'Ты: ':'Соперник: ')+sans[ix]+' — '+CLS[c.k].n+(c.pl>0?' (−'+c.pl.toFixed(1)+'%)':'');renderMoves();if(!edit)draw();status()}catch(e){}}function play(m){if(typeof Learn!=='undefined'&&Learn.active){sel=null;Learn.onUser(m);return}sel=null;push(m);animMove(m);go()}
-function reset(fen){let p;try{p=E.fromFen(fen||STD)}catch(e){alert('Не удалось прочитать позицию (FEN)');return false}
+function reset(fen){setupOnly=false;pick=null;let p;try{p=E.fromFen(fen||STD)}catch(e){alert('Не удалось прочитать позицию (FEN)');return false}
  pos=p;sf=fen||STD;stack=[];hist=[];sans=[];mi=[];keys=[key(pos)];autoRev=false;lastRev=null;$('#recap').innerHTML='';hm=+((fen||'').split(' ')[4])||0;leg=E.legal(pos);sel=null;msg='';go();return true}
 function loadPgn(t){const fm=t.match(/\[FEN "([^"]+)"\]/),start=fm?fm[1]:STD;
  const s=t.replace(/\[[^\]]*\]/g,' ').replace(/\{[^}]*\}/g,' ').replace(/\([^()]*\)/g,' ').replace(/\$\d+/g,' ');
@@ -232,10 +248,11 @@ function tacticsOf(p,m,q){const T=[],b0=p.b,b1=q.b,w=p.t==='w',pc=b0[m.f],t=pc.t
 async function review(){if(busy||!hist.length)return;busy=true;const l=L(),lv={...l,ms:Math.min(l.ms,300)},H=hist.slice(),out=[],sides=[],tags=[],ps=[];let p=E.fromFen(sf),h=[];
  try{for(let i=0;i<H.length;i++){$('#sum').textContent=`Анализ партии: ${i+1} из ${H.length}…`;await new Promise(r=>setTimeout(r,0));
   const u=H[i],m=E.legal(p).find(x=>E.uci(x)===u);if(!m)break;const info=await analyzeAtA(p,h,{...lv,sms:Math.min(l.sms,300)});
-  const c=await classifyA(p,m,info,p.t===me,out.length?out[out.length-1].k:'',h,300);c.bs=info.r.length?E.san(p,info.r[0].m,E.legal(p)):'';out.push(c);sides.push(p.t);ps.push(p);h.push(u);const q=E.apply(p,m);tags.push(tacticsOf(p,m,q));p=q}}
+  const c=await classifyA(p,m,info,p.t===me,out.length?out[out.length-1].k:'',h,300);c.bs=info.r.length?E.san(p,info.r[0].m,E.legal(p)):'';c.bu=info.r.length?E.uci(info.r[0].m):'';c.ps=E.san(p,m,E.legal(p));c.fen=E.toFen(p,0,1);out.push(c);sides.push(p.t);ps.push(p);h.push(u);const q=E.apply(p,m);tags.push(tacticsOf(p,m,q));p=q}}
  finally{busy=false}
  if(H.join()!==hist.join())return;   // партия изменилась во время анализа
  mi=out;renderMoves();lastRev={out,sides,sans:sans.slice(),f:sf,tags,ps,H};
+ if(typeof Learn!=='undefined'&&Learn.addOwn)out.forEach((c,i)=>{if(sides[i]===me&&(c.k==='blunder'||c.k==='mistake'||c.k==='miss')&&c.bu&&c.bu!==H[i])Learn.addOwn({fen:c.fen,best:c.bu,bestSan:c.bs,san:c.ps,cls:c.k})});
  const row=(side,name)=>{const xs=out.filter((_,i)=>sides[i]===side),avg=xs.reduce((a,c)=>a+c.loss,0)/Math.max(1,xs.length),c=k=>xs.filter(x=>x.k===k).length;
   const acc=xs.length?xs.reduce((s,c)=>s+Math.max(0,Math.min(100,103.1668*Math.exp(-0.04354*c.pl)-3.1669)),0)/xs.length:0;
   return`<div>${name}: точность ≈ ${acc.toFixed(1)}% · ${ic('blunder')}${c('blunder')} ${ic('mistake')}${c('mistake')} ${ic('inaccuracy')}${c('inaccuracy')} ${ic('miss')}${c('miss')}</div>`};
@@ -253,9 +270,24 @@ function chips(){$('#lv').innerHTML='<span class="muted">Рейтинг парт
 function skillUI(){$('#skill').innerHTML=SK.map((x,i)=>`<button class="${i===skill?'on':''}" data-s="${i}">${x.n}</button>`).join('');
  $('#skinfo').innerHTML=`<b>Рейтинг партии ${L().n} × ${SK[skill].n}</b><br>🎯 На любом рейтинге цель — победа.<br>${SK[skill].d}`}
 function legend(){$('#legend').innerHTML='<details><summary><b>Классификация ходов</b></summary><div class="muted">По модели ожидаемых очков chess.com (Classification V2): потеря до 2% — Превосходный, 2–5% — Хороший, 5–10% — Неточность, 10–20% — Ошибка, от 20% — Зевок. Шансы на победу считаются по оценке движка с поправкой на рейтинг партии: чем он ниже, тем снисходительнее оценки. Точные коэффициенты chess.com не публикует, здесь они приближённые.</div>'+Object.values(CLS).map((c,i)=>`<div class="row">${ic(Object.keys(CLS)[i])}<span><b>${c.n}</b> <small>— ${c.d}</small></span></div>`).join('')+'</details>'}
+const BK=['brilliant','great','best','excellent','good','book','inaccuracy','mistake','miss','blunder'];
+function num(i){const R=lastRev,f0=+(R.f.split(' ')[5])||1,b0=R.f.split(' ')[1]==='b'?1:0;return(f0+Math.floor((i+b0)/2))+(((i+b0)%2)?'... ':'. ')}
+function bannerHtml(){const R=lastRev;if(!R)return'';const side=isMine=>{const xs=R.out.map((c,i)=>({c,i})).filter(x=>x.c&&((R.sides[x.i]===me)===isMine));
+ const acc=xs.length?xs.reduce((s,x)=>s+Math.max(0,Math.min(100,103.1668*Math.exp(-0.04354*x.c.pl)-3.1669)),0)/xs.length:0;
+ const loss=xs.length?xs.reduce((s,x)=>s+x.c.pl,0)/xs.length:0;
+ const cnt=k=>xs.filter(x=>x.c.k===k).length;
+ const best=xs.filter(x=>['brilliant','great','best'].includes(x.c.k)).sort((p,q)=>BK.indexOf(p.c.k)-BK.indexOf(q.c.k)).slice(0,3);
+ return{acc,loss,cnt,best}};
+ const M=side(true),O=side(false),diff=M.acc-O.acc;
+ const col=(name,s)=>`<div class="bcol"><div class="bname">${name}</div><div class="bacc">${s.acc.toFixed(1)}%</div><div class="muted">точность · потеря ${s.loss.toFixed(1)}%</div><div class="bcnt">${BK.filter(k=>s.cnt(k)>0).map(k=>`<span>${ic(k)}${s.cnt(k)}</span>`).join('')||'<span class="muted">без отметок</span>'}</div></div>`;
+ const bl=s=>s.best.map(x=>`<div class="rc">${ic(x.c.k)}<b>${num(x.i)}${R.sans[x.i]}</b> <span class="muted">${CLS[x.c.k].n}</span></div>`).join('')||'<div class="muted">нет</div>';
+ return`<div class="banner"><div class="bhd"><b>Итоги партии</b><span class="muted">${over()||'партия не завершена'}</span></div>
+ <div class="bgrid">${col('Ты',M)}${col('Соперник',O)}</div>
+ <div class="bdiff">${Math.abs(diff)<0.5?'Игра почти на равных по точности':diff>0?'Ты точнее соперника на '+diff.toFixed(1)+' п.п.':'Соперник точнее на '+(-diff).toFixed(1)+' п.п.'}</div>
+ <div class="bbest"><div class="rh">Твои лучшие ходы</div>${bl(M)}<div class="rh">Лучшие ходы соперника</div>${bl(O)}</div></div>`}
 function recap(){const R=lastRev;if(!R||!R.out.length)return;
  const f0=+(R.f.split(' ')[5])||1,b0=R.f.split(' ')[1]==='b'?1:0,num=i=>(f0+Math.floor((i+b0)/2))+(((i+b0)%2)?'... ':'. '),mine=i=>R.sides[i]===me,mv=i=>num(i)+R.sans[i];
- const sec=(t,h)=>`<div class="rh">${t}</div>${h}`;let html=`<b>Разбор партии</b><div class="muted">${over()||'Партия не завершена'} · анализ ведётся за ${me==='w'?'белых':'чёрных'}</div>`;
+ const sec=(t,h)=>`<div class="rh">${t}</div>${h}`;let html=bannerHtml()+`<b>Разбор партии</b><div class="muted">${over()||'Партия не завершена'} · анализ ведётся за ${me==='w'?'белых':'чёрных'}</div>`;
  // дебют: где вышли из теории
  let lv=R.H.length;for(let i=0;i<R.H.length;i++){if(!Book.inDb(BH(R.H.slice(0,i)),R.H[i],200)){lv=i;break}}
  const op=lv>0?Book.info(BH(R.H.slice(0,lv))):null;let d='';
@@ -283,25 +315,27 @@ function recap(){const R=lastRev;if(!R||!R.out.length)return;
 // --- обработчики ---
 function sqAt(x,y){const r=$('#board').getBoundingClientRect();if(x<r.left||x>r.right||y<r.top||y>r.bottom)return -1;const c=Math.floor((x-r.left)/r.width*8),rr=Math.floor((y-r.top)/r.height*8);const d=rr*8+c;return flip?63-d:d}
 function startDrag(e){if(e.button!==undefined&&e.button!==0)return;const s=e.target.closest&&e.target.closest('.sq');if(!s)return;const i=+s.dataset.i;const p=pos.b[i];
- if(!p||(typeof Learn!=='undefined'&&Learn.active&&Learn.onSquare&&Learn.onSquare(i)))return;if((p===p.toUpperCase())!==(pos.t==='w')&&!edit)return;
+ if(!p||(typeof Learn!=='undefined'&&Learn.active&&Learn.onSquare&&Learn.onSquare(i)))return;
  const sp=s.querySelector('.pc');if(!sp)return;const g=sp.cloneNode(true);g.className=sp.className+' dragg';g.style.cssText='position:fixed;pointer-events:none;z-index:20;transform:translate(-50%,-50%);font-size:'+(s.getBoundingClientRect().width*1.05)+'px;line-height:1';
  document.body.appendChild(g);sp.style.opacity='.25';
  drag={i,g,sp,sx:e.clientX,sy:e.clientY,moved:false};sel=i;draw();
- const mv=ev=>{if(!drag)return;const x=ev.clientX,y=ev.clientY;if(!drag.moved&&Math.hypot(x-drag.sx,y-drag.sy)<6)return;drag.moved=true;g.style.left=x+'px';g.style.top=(y-(ev.pointerType==='touch'?26:0))+'px';
+ const mv=ev=>{if(!drag)return;if(ev.touches){if(ev.cancelable)ev.preventDefault();ev={clientX:ev.touches[0].clientX,clientY:ev.touches[0].clientY,pointerType:'touch'}}const x=ev.clientX,y=ev.clientY;if(!drag.moved&&Math.hypot(x-drag.sx,y-drag.sy)<6)return;drag.moved=true;g.style.left=x+'px';g.style.top=(y-(ev.pointerType==='touch'?26:0))+'px';
   const t=sqAt(x,y);if(t!==dragTo){dragTo=t;draw()}};
- const up=ev=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);
+ const up=ev=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);window.removeEventListener('touchmove',mv);window.removeEventListener('touchend',up);window.removeEventListener('touchcancel',up);if(ev.changedTouches)ev={clientX:ev.changedTouches[0].clientX,clientY:ev.changedTouches[0].clientY};
   const d=drag;drag=null;dragTo=-1;if(!d)return;d.g.remove();d.sp.style.opacity='';
   if(!d.moved){draw();return}
   lastDrag=Date.now();
-  const t=sqAt(ev.clientX,ev.clientY);const cand=t>=0?leg.filter(x=>x.f===d.i&&x.t===t):[];
+  const t=sqAt(ev.clientX,ev.clientY);if(t<0){placeAt(d.i,'');return}
+  const cand=t>=0?leg.filter(x=>x.f===d.i&&x.t===t):[];
   if(cand.length>1){promo(cand);return}
   if(cand.length){play(cand[0]);return}
   sel=null;draw()};
- window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up)}
-if(window.PointerEvent)$('#board').addEventListener('pointerdown',e=>{if(!drag&&!edit&&!(typeof Learn!=='undefined'&&Learn.active&&false))startDrag(e)},{passive:true});
+ window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);window.addEventListener('touchmove',mv,{passive:false});window.addEventListener('touchend',up);window.addEventListener('touchcancel',up)}
+if(window.PointerEvent)$('#board').addEventListener('pointerdown',e=>{if(!drag)startDrag(e)},{passive:true});
+else if(typeof $('#board').addEventListener==='function')$('#board').addEventListener('touchstart',e=>{if(!drag&&e.touches.length===1){const t=e.touches[0];startDrag({clientX:t.clientX,clientY:t.clientY,target:e.target,button:0,pointerType:'touch'})}},{passive:true});
 $('#board').onclick=e=>{if(Date.now()-lastDrag<400)return;const s=e.target.closest('.sq');if(!s)return;const i=+s.dataset.i;
  if(typeof Learn!=='undefined'&&Learn.active&&Learn.onSquare&&Learn.onSquare(i))return;
- if(edit){if(pick!==null){pos.b[i]=pick;pos.e=-1;const b=pos.b;pos.c=(b[60]==='K'&&b[63]==='R'?'K':'')+(b[60]==='K'&&b[56]==='R'?'Q':'')+(b[4]==='k'&&b[7]==='r'?'k':'')+(b[4]==='k'&&b[0]==='r'?'q':'');draw()}return}
+ if(pick!==null&&!(typeof Learn!=='undefined'&&Learn.active)){placeAt(i,pick);return}
  if(over())return;const c=leg.filter(x=>x.f===sel&&x.t===i);
  if(c.length>1){promo(c);return}if(c.length){play(c[0]);return}
  const p=pos.b[i];sel=p&&(p===p.toUpperCase())===(pos.t==='w')?i:null;draw()};
@@ -311,11 +345,16 @@ $('#lines').onclick=e=>{const d=e.target.closest('.ln');if(!d)return;const m=leg
 $('#un').onclick=()=>{if(!stack.length)return;autoRev=false;const[pp,h]=stack.pop();pos=pp;hm=h;hist.pop();sans.pop();mi.pop();keys.pop();leg=E.legal(pos);sel=null;msg='';go()};
 $('#nw').onclick=()=>reset(STD);
 $('#oc').onclick=()=>reset(ONLYK);
-$('#ed').onclick=()=>{if(!edit){edit=true;pick=null;$('#palT').hidden=false;$('#palB').hidden=false;sel=null;go();return}
- let f=null;try{f=E.toFen(pos,hm,(hist.length>>1)+1);E.fromFen(f)}catch(e){alert('Позиция некорректна: нужны обе стороны с королём и не под шахом у соперника');go();return}
- edit=false;$('#palT').hidden=true;$('#palB').hidden=true;reset(f)};
-const palClick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p==='stm'){pos.t=pos.t==='w'?'b':'w';renderPal();return}pick=b.dataset.p;renderPal()};
+const palClick=e=>{const b=e.target.closest('button');if(!b)return;const ch=b.dataset.p;if(ch==='stm'){setPosition(pos.b,pos.t==='w'?'b':'w');return}pick=(pick===ch)?null:ch;renderPal()};
 $('#palT').onclick=palClick;$('#palB').onclick=palClick;
+function startPalDrag(e){if(e.button!==undefined&&e.button!==0)return;const b=e.target.closest&&e.target.closest('button[data-p]');if(!b)return;const ch=b.dataset.p;if(!ch||ch==='stm')return;
+ const g=document.createElement('span');g.className='pc '+(ch===ch.toUpperCase()?'w':'b')+' dragg';g.textContent=G[ch.toUpperCase()];g.style.cssText='position:fixed;pointer-events:none;z-index:20;transform:translate(-50%,-50%);font-size:44px;line-height:1';document.body.appendChild(g);
+ let moved=false;const sx=e.clientX,sy=e.clientY;
+ const mv=ev=>{const pt=ev.touches?ev.touches[0]:ev;const x=pt.clientX,y=pt.clientY;if(!moved&&Math.hypot(x-sx,y-sy)<6)return;moved=true;if(ev.cancelable&&ev.touches)ev.preventDefault();g.style.left=x+'px';g.style.top=(y-(ev.touches?26:0))+'px'};
+ const up=ev=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);window.removeEventListener('touchmove',mv);window.removeEventListener('touchend',up);window.removeEventListener('touchcancel',up);g.remove();
+  if(!moved)return;const pt=ev.changedTouches?ev.changedTouches[0]:ev;const t=sqAt(pt.clientX,pt.clientY);if(t>=0){pick=null;lastDrag=Date.now();placeAt(t,ch)}};
+ window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);window.addEventListener('touchmove',mv,{passive:false});window.addEventListener('touchend',up);window.addEventListener('touchcancel',up)}
+['#palT','#palB'].forEach(s=>{const el=document.querySelector(s);if(!el||!el.addEventListener)return;if(window.PointerEvent)el.addEventListener('pointerdown',startPalDrag,{passive:true});else el.addEventListener('touchstart',e=>startPalDrag({clientX:e.touches[0].clientX,clientY:e.touches[0].clientY,target:e.target,button:0}),{passive:true})});
 $('#fl').onclick=()=>{flip=!flip;go()};
 const setSide=c=>{me=c;flip=c==='b';sel=null;go();if(lastRev)recap()};
 $('#sideW').onclick=()=>setSide('w');$('#sideB').onclick=()=>setSide('b');
@@ -346,5 +385,7 @@ $('#cg').onclick=e=>{const d=e.target.closest('.ln');if(!d||!window._cgames)retu
 chips();legend();if(!restore())reset();skillUI();
 const engChip=()=>{const e=$('#eng');e.textContent=SF.on?(SF.native?'Stockfish (нативный)':'Stockfish'):'Встроенный движок';e.title=SF.status.msg;const s=$('#sfstat');if(s)s.textContent=SF.status.msg};
 engChip();
-SF.init().then(f=>{engChip();if(f){CACHE={};if(!edit)go()}});
+// Stockfish грузится после открытия страницы (≈1,2 с), чтобы первый экран появлялся быстрее; до этого работает встроенный движок
+const startSF=()=>setTimeout(()=>SF.init().then(f=>{engChip();if(f){CACHE={};go()}}),1200);
+if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('load',startSF);else startSF();
 $('#sftest').onclick=async()=>{const s=$('#sfstat');s.textContent='Проверяю…';const r=await SF.test();s.textContent=r.ok?'✅ '+r.name+' отвечает: глубина '+r.depth+' за '+r.ms+' мс'+(r.nps?', около '+Math.round(r.nps/1000)+' тыс. позиций/с':'')+', лучший ход из начальной позиции '+r.best:'❌ '+r.msg}

@@ -98,7 +98,7 @@ body.learn .pcard,body.learn #mini,body.learn .ctl,body.learn #mv,body.learn .sk
  #st{flex:1 1 100%}
 }
 
-.sq .pc{transition:transform .15s}
+
 .dragg{text-shadow:0 2px 6px rgba(0,0,0,.6);transform-origin:center}
 .ghost{text-shadow:0 2px 6px rgba(0,0,0,.5)}
 
@@ -184,17 +184,16 @@ button:active{transform:scale(.96)}
 .litem{transition:transform .12s ease,background-color .2s ease}
 .litem:hover{transform:translateY(-1px)}
 .litem.dn{animation:pop .4s ease-out}
-.sq{transition:background-color .25s ease}
 .sq.last,.sq.hl,.sq.hl2,.sq.ok,.sq.bad,.sq.miss{transition:box-shadow .25s ease}
-.sq.bad{animation:shake .35s ease-in-out}
-.ic{animation:pop .3s ease-out}
-#evfill{transition:height .5s cubic-bezier(.2,.8,.2,1)}
+
+
+#evfill{transition:height .3s ease}
 #hint,#mini,#goal,#gr,#alt,#op,#tr{transition:opacity .2s ease}
 .skillbar{animation:fadeIn .4s ease-out .15s both}
 #pl{transition:transform .12s ease,filter .2s ease,background-color .2s ease}
 #pl:not([hidden]){animation:fadeUp .25s ease-out both}
 .dragg{transition:none}
-.ghost{animation:fadeIn .15s ease-out}
+
 details[open] summary~*{animation:fadeUp .25s ease-out both}
 @media (prefers-reduced-motion: reduce){
  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
@@ -229,3 +228,106 @@ details[open] summary~*{animation:fadeUp .25s ease-out both}
 .pp2 .pc{font-size:44px;line-height:1}
 .pp2 small{font-size:13px;color:var(--mut)}
 .pcancel{grid-column:1/-1;min-height:44px;background:#1b2437;color:var(--tx);border-radius:10px}
+
+/* ---------- подпись и дополнительные лёгкие анимации ---------- */
+.credit{text-align:center;font-size:10px;color:var(--mut);opacity:.55;padding:6px 0 14px;letter-spacing:.02em}
+.chips button:hover,.seg button:hover,.tabs button:hover{transform:translateY(-1px)}
+.sq.last{animation:fadeIn .3s ease-out}
+.lmod{animation:fadeUp .4s ease-out both}
+.catnav button{animation:fadeUp .35s ease-out both}
+.catnav button:nth-child(2){animation-delay:.04s}.catnav button:nth-child(3){animation-delay:.08s}.catnav button:nth-child(4){animation-delay:.12s}
+.catnav button:nth-child(5){animation-delay:.16s}.catnav button:nth-child(6){animation-delay:.2s}.catnav button:nth-child(7){animation-delay:.24s}.catnav button:nth-child(8){animation-delay:.28s}
+.ach.got{animation:pop .4s ease-out}
+.stats div{animation:fadeUp .35s ease-out both}
+.stats div:nth-child(2){animation-delay:.05s}.stats div:nth-child(3){animation-delay:.1s}
+.lprog div,.xpbar div{transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.pp2{animation:fadeUp .25s ease-out both}
+.pp2:nth-child(2){animation-delay:.04s}.pp2:nth-child(3){animation-delay:.08s}.pp2:nth-child(4){animation-delay:.12s}
+
+/* ---------- вид обучения: карточки тем и заданий, метки типов, прогресс (в той же синей гамме) ---------- */
+.lmod{background:#0a1020;border:1px solid var(--bd);border-radius:12px;padding:12px;margin-top:12px}
+.lmodhd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.lmodhd b{color:var(--hi);font-size:15px}
+.lmodhd .muted{margin-top:2px}
+.mcount{background:#15203a;color:#9cc3ff;border:1px solid var(--bd);border-radius:999px;padding:3px 10px;font-size:12px;white-space:nowrap}
+.mbar{height:6px;background:#15203a;border-radius:4px;overflow:hidden;margin:10px 0 8px}
+.mbar div{height:100%;background:linear-gradient(90deg,#2f7bff,#7fb0ff);transition:width .6s ease}
+.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.litem{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;background:#0d1322;border:1px solid var(--bd);border-radius:10px;padding:10px;min-height:64px;color:var(--tx);position:relative}
+.litem:hover{border-color:#2f7bff;background:#101a2f}
+.litem.dn{border-color:#2f7bff;background:#0f2440}
+.litem .lt{font-size:14px;line-height:1.3;color:var(--hi)}
+.litem .ck{position:absolute;top:8px;right:9px;color:#7fb0ff;font-weight:700}
+.tag{display:inline-block;font-size:10px;text-transform:uppercase;letter-spacing:.06em;padding:2px 7px;border-radius:6px;font-weight:600;background:#15203a;color:#9cc3ff}
+.tag.t-puzzle,.tag.t-avoid{background:#2a1f0c;color:#f5c76b}
+.tag.t-line{background:#0f2a22;color:#8ee3b8}
+.tag.t-game{background:#1f1834;color:#c4b5fd}
+.tag.t-vision{background:#0c2430;color:#7fd8ef}
+.tag.t-drill{background:#2a1416;color:#f8a5a5}
+.tag.t-text{background:#15203a;color:#9cc3ff}
+.lkind{display:flex;justify-content:space-between;align-items:center;margin:4px 0 6px}
+.lprog2{height:4px;background:#15203a;border-radius:3px;overflow:hidden;margin-bottom:10px}
+.lprog2 div{height:100%;background:#2f7bff;transition:width .5s ease}
+.backbtn{background:#15203a;border:1px solid var(--bd)}
+#learn h3{font-size:18px;color:var(--hi);margin:6px 0 8px}
+.lhd .chip{max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lmsg{border-left:3px solid #2f7bff;border-radius:8px}
+.lmsg.ok{border-left-color:#4ade80}
+.lmsg.bad{border-left-color:#f87171}
+.lbtn{margin-top:10px}
+.learned{border:1px solid #2f7bff}
+@media(max-width:600px){.lgrid{gap:6px}.litem{min-height:60px;padding:9px}.litem .lt{font-size:13px}}
+
+/* ---------- палитры расстановки: постоянно видны сверху (чёрные) и снизу (белые) ---------- */
+.pal{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:6px 0;width:100%;max-width:100%;touch-action:none}
+.pal .pp3{min-width:0;width:100%;padding:0;min-height:44px}
+.pp3{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0;background:#15203a;border:1px solid var(--bd);border-radius:10px;color:var(--hi);font-size:14px;cursor:grab}
+.pp3 .pc{font-size:30px;line-height:1}
+.pp3.on{border-color:#2f7bff;background:#1d3566;box-shadow:0 0 0 2px rgba(47,123,255,.35)}
+.pp3.stm{font-size:12px;color:#9cc3ff}
+#palT .pp3:last-child{visibility:visible}
+body.learn .pal{display:none!important}
+
+/* чёрные фигуры сверху — на светлых кнопках (как на доске), белые снизу — на тёмных */
+#palT .pp3{background:#d7e0f0;border-color:#9fb3d6}
+#palT .pp3 .pc.b{color:#111;text-shadow:none}
+#palT .pp3.on{background:#ffffff;border-color:#2f7bff;box-shadow:0 0 0 2px rgba(47,123,255,.45)}
+#palT .pp3{font-size:16px}
+.pp3.stm{font-size:11px;line-height:1.1;text-align:center;white-space:normal}
+@media(max-width:600px){.pal .pp3{padding:0!important;min-width:0!important}.pp3 .pc{font-size:28px}}
+#palT .pp3[data-p=""]{color:#111;font-weight:700}
+
+/* ---------- план на день, баннер итогов разбора ---------- */
+.plan{background:#0a1020;border:1px solid #2f7bff;border-radius:12px;padding:10px 12px;margin:10px 0}
+.planitem{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#0d1322;border:1px solid var(--bd);border-radius:10px;padding:9px 10px;min-height:44px;color:var(--hi);margin-top:6px}
+.planitem:hover{border-color:#2f7bff}
+.planitem.dn{border-color:#2f7bff;background:#0f2440}
+.planitem .lt{flex:1;font-size:14px}
+.planitem .ck{color:#7fb0ff;font-weight:700}
+.banner{background:#0a1020;border:1px solid #2f7bff;border-radius:12px;padding:12px;margin-bottom:12px}
+.bhd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.bhd b{color:var(--hi);font-size:16px}
+.bgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bcol{background:#0d1322;border:1px solid var(--bd);border-radius:10px;padding:8px;text-align:center}
+.bname{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.bacc{font-size:26px;font-weight:700;color:var(--hi);margin:2px 0}
+.bcnt{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;margin-top:6px;font-size:13px;color:var(--tx)}
+.bcnt span{display:inline-flex;align-items:center;gap:3px}
+.bdiff{margin:8px 0;font-size:14px;color:#9cc3ff;text-align:center}
+.bbest .rh{margin-top:8px}
+
+.profile{background:#0a1020;border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.pin{display:block;width:100%;margin:6px 0;padding:10px 12px;border-radius:8px;border:1px solid var(--bd);background:#15203a;color:var(--hi);font:inherit;min-height:44px}
+
+.games{display:grid;grid-template-columns:1fr;gap:8px;margin:8px 0}
+.games button{min-height:48px;text-align:left;background:#15203a;border:1px solid var(--bd);border-radius:10px;color:var(--hi)}
+.games button:hover{border-color:#2f7bff}
+
+/* ---------- широкие экраны (ПК): больше доска и панель ---------- */
+@media (min-width:1100px){
+ .top,.wrap{max-width:1320px}
+ .wrap{grid-template-columns:minmax(0,700px) minmax(0,420px);gap:20px;padding:12px 20px 36px}
+ .card{padding:14px 16px}
+ .top b{font-size:22px}
+}
+@media (min-width:1500px){ .wrap{grid-template-columns:minmax(0,760px) minmax(0,460px)} }
